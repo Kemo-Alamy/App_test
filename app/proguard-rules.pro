@@ -1,0 +1,1 @@
+-keep class com.tasks3d.app.data.** { *; }
