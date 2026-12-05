@@ -1,0 +1,509 @@
+package com.tasks3d.app.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.tasks3d.app.R
+import com.tasks3d.app.data.TaskEntity
+import com.tasks3d.app.data.TaskListEntity
+import com.tasks3d.app.ui.components.Animated3DCheckbox
+import com.tasks3d.app.ui.theme.StarGold
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TaskDetailSheet(
+    taskWithSubtasks: TaskWithSubtasks?,
+    lists: List<TaskListEntity>,
+    currentListId: Long,
+    onDismiss: () -> Unit,
+    onSaveNew: (title: String, notes: String, dueMillis: Long?, hasTime: Boolean, isStarred: Boolean, priority: Int, listId: Long) -> Unit,
+    onUpdateExisting: (TaskEntity) -> Unit,
+    onAddSubtask: (parentId: Long, listId: Long, title: String) -> Unit,
+    onToggleSubtask: (TaskEntity) -> Unit,
+    onDeleteSubtask: (TaskEntity) -> Unit,
+    onDeleteTask: (TaskEntity) -> Unit
+) {
+    val existing = taskWithSubtasks?.task
+    val isEditing = existing != null
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var title by remember(existing?.id) { mutableStateOf(existing?.title ?: "") }
+    var notes by remember(existing?.id) { mutableStateOf(existing?.notes ?: "") }
+    var dueMillis by remember(existing?.id) { mutableStateOf(existing?.dueDateMillis) }
+    var hasTime by remember(existing?.id) { mutableStateOf(existing?.hasTime ?: false) }
+    var isStarred by remember(existing?.id) {
+        mutableStateOf(existing?.isStarred ?: (currentListId == STARRED_LIST_ID))
+    }
+    var priority by remember(existing?.id) { mutableIntStateOf(existing?.priority ?: 0) }
+    var selectedListId by remember(existing?.id) {
+        mutableStateOf(
+            existing?.listId ?: lists.firstOrNull { it.id == currentListId }?.id
+            ?: lists.firstOrNull()?.id ?: 1L
+        )
+    }
+
+    var newSubtaskText by remember { mutableStateOf("") }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var showListMenu by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showListMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.DriveFileMove,
+                            contentDescription = stringResource(R.string.move_to_list)
+                        )
+                    }
+                    Text(
+                        text = lists.firstOrNull { it.id == selectedListId }?.name
+                            ?: stringResource(R.string.default_list_name),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { showListMenu = true }
+                    )
+                    DropdownMenu(
+                        expanded = showListMenu,
+                        onDismissRequest = { showListMenu = false }
+                    ) {
+                        lists.forEach { list ->
+                            DropdownMenuItem(
+                                text = { Text(list.name) },
+                                onClick = {
+                                    selectedListId = list.id
+                                    showListMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { isStarred = !isStarred }) {
+                        Icon(
+                            imageVector = if (isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = null,
+                            tint = if (isStarred) StarGold else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (existing != null) {
+                        IconButton(onClick = {
+                            onDeleteTask(existing)
+                            onDismiss()
+                        }) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = stringResource(R.string.delete),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                placeholder = { Text(stringResource(R.string.task_title_hint)) },
+                singleLine = false,
+                maxLines = 3,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                placeholder = { Text(stringResource(R.string.task_notes_hint)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Notes,
+                        contentDescription = null
+                    )
+                },
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Quick Date Presets + Custom Picker
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AssistChip(
+                    onClick = {
+                        dueMillis = presetDateMillis(0)
+                        hasTime = false
+                    },
+                    label = { Text(stringResource(R.string.today)) }
+                )
+                AssistChip(
+                    onClick = {
+                        dueMillis = presetDateMillis(1)
+                        hasTime = false
+                    },
+                    label = { Text(stringResource(R.string.tomorrow)) }
+                )
+                AssistChip(
+                    onClick = {
+                        dueMillis = presetDateMillis(7)
+                        hasTime = false
+                    },
+                    label = { Text(stringResource(R.string.next_week)) }
+                )
+                AssistChip(
+                    onClick = { showDatePicker = true },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarToday,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            if (dueMillis != null) {
+                                formatDueDate(dueMillis!!, hasTime)
+                            } else {
+                                stringResource(R.string.add_date_time)
+                            }
+                        )
+                    }
+                )
+                if (dueMillis != null) {
+                    AssistChip(
+                        onClick = { showTimePicker = true },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                if (hasTime) {
+                                    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(dueMillis!!))
+                                } else {
+                                    "09:00"
+                                }
+                            )
+                        }
+                    )
+                    IconButton(onClick = {
+                        dueMillis = null
+                        hasTime = false
+                    }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.clear_date),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Priority selector
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.priority_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FilterChip(
+                    selected = priority == 0,
+                    onClick = { priority = 0 },
+                    label = { Text(stringResource(R.string.priority_normal)) }
+                )
+                FilterChip(
+                    selected = priority == 1,
+                    onClick = { priority = 1 },
+                    label = { Text(stringResource(R.string.priority_medium)) }
+                )
+                FilterChip(
+                    selected = priority == 2,
+                    onClick = { priority = 2 },
+                    label = { Text(stringResource(R.string.priority_high)) }
+                )
+            }
+
+            if (existing != null) {
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = stringResource(R.string.add_subtask),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                taskWithSubtasks.subtasks.forEach { sub ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Animated3DCheckbox(
+                            checked = sub.isCompleted,
+                            onCheckedChange = { onToggleSubtask(sub) },
+                            size = 20.dp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = sub.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { onDeleteSubtask(sub) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.delete),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = newSubtaskText,
+                        onValueChange = { newSubtaskText = it },
+                        placeholder = { Text(stringResource(R.string.subtask_hint)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IconButton(
+                        onClick = {
+                            if (newSubtaskText.isNotBlank()) {
+                                onAddSubtask(existing.id, selectedListId, newSubtaskText)
+                                newSubtaskText = ""
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.add_subtask)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    enabled = title.isNotBlank(),
+                    onClick = {
+                        if (isEditing && existing != null) {
+                            onUpdateExisting(
+                                existing.copy(
+                                    title = title.trim(),
+                                    notes = notes.trim(),
+                                    dueDateMillis = dueMillis,
+                                    hasTime = hasTime,
+                                    isStarred = isStarred,
+                                    priority = priority,
+                                    listId = selectedListId
+                                )
+                            )
+                        } else {
+                            onSaveNew(title, notes, dueMillis, hasTime, isStarred, priority, selectedListId)
+                        }
+                        onDismiss()
+                    }
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = dueMillis ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { picked ->
+                        val cal = Calendar.getInstance().apply { timeInMillis = picked }
+                        if (hasTime && dueMillis != null) {
+                            val oldCal = Calendar.getInstance().apply { timeInMillis = dueMillis!! }
+                            cal.set(Calendar.HOUR_OF_DAY, oldCal.get(Calendar.HOUR_OF_DAY))
+                            cal.set(Calendar.MINUTE, oldCal.get(Calendar.MINUTE))
+                        } else {
+                            cal.set(Calendar.HOUR_OF_DAY, 23)
+                            cal.set(Calendar.MINUTE, 59)
+                        }
+                        dueMillis = cal.timeInMillis
+                    }
+                    showDatePicker = false
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker && dueMillis != null) {
+        val currentCal = Calendar.getInstance().apply { timeInMillis = dueMillis!! }
+        val timePickerState = rememberTimePickerState(
+            initialHour = if (hasTime) currentCal.get(Calendar.HOUR_OF_DAY) else 9,
+            initialMinute = if (hasTime) currentCal.get(Calendar.MINUTE) else 0,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cal = Calendar.getInstance().apply {
+                        timeInMillis = dueMillis!!
+                        set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                        set(Calendar.MINUTE, timePickerState.minute)
+                        set(Calendar.SECOND, 0)
+                    }
+                    dueMillis = cal.timeInMillis
+                    hasTime = true
+                    showTimePicker = false
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+            text = {
+                TimePicker(state = timePickerState)
+            }
+        )
+    }
+}
+
+private fun presetDateMillis(daysAhead: Int): Long {
+    return Calendar.getInstance().apply {
+        add(Calendar.DAY_OF_YEAR, daysAhead)
+        set(Calendar.HOUR_OF_DAY, 23)
+        set(Calendar.MINUTE, 59)
+        set(Calendar.SECOND, 0)
+    }.timeInMillis
+}
+
+fun formatDueDate(millis: Long, hasTime: Boolean): String {
+    val pattern = if (hasTime) "EEE, d MMM • HH:mm" else "EEE, d MMM"
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
+}
