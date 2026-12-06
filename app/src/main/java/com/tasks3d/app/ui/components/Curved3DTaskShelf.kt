@@ -52,17 +52,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.tasks3d.app.R
 import com.tasks3d.app.data.TaskEntity
 import com.tasks3d.app.ui.TaskWithSubtasks
 import com.tasks3d.app.ui.formatDueDate
+import com.tasks3d.app.ui.theme.LocalStrings
 import com.tasks3d.app.ui.theme.PriorityAmber
 import com.tasks3d.app.ui.theme.PriorityCrimson
 import com.tasks3d.app.ui.theme.StarGold
@@ -111,6 +110,7 @@ fun Curved3DTaskShelf(
 ) {
     if (tasks.isEmpty()) return
 
+    val strings = LocalStrings.current
     var targetIndex by remember { mutableIntStateOf(0) }
     val clampedTarget = targetIndex.coerceIn(0, tasks.lastIndex)
     if (clampedTarget != targetIndex) {
@@ -127,7 +127,6 @@ fun Curved3DTaskShelf(
         }
     }
 
-    // Single rAF-style spring physics loop inspired by Leon Vasari Curved Archive
     LaunchedEffect(tasks.size) {
         var lastNanos = 0L
         while (true) {
@@ -188,7 +187,6 @@ fun Curved3DTaskShelf(
             val gap = cardH * 0.035f
             val uDepth = widthPx * 0.42f
 
-            // Soft 3D floor shadow under the curved arc
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -253,7 +251,6 @@ fun Curved3DTaskShelf(
             }
         }
 
-        // Caption + Left/Right Navigation Arrows + Timeline Dots
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -294,7 +291,7 @@ fun Curved3DTaskShelf(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = stringResource(R.string.tap_to_open),
+                        text = strings.tapToOpen,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -318,7 +315,6 @@ fun Curved3DTaskShelf(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Interactive Timeline / Ruler Dots
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -420,7 +416,6 @@ private fun ShelfTaskCard3D(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Header: Checkbox + Priority + Star
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -450,7 +445,6 @@ private fun ShelfTaskCard3D(
                     }
                 }
 
-                // Body: Title, Notes, Subtasks
                 Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
                     Text(
                         text = task.title,
@@ -493,7 +487,6 @@ private fun ShelfTaskCard3D(
                     }
                 }
 
-                // Footer: Due Date/Time AM/PM + Alarm/Repeat Badges
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -546,7 +539,6 @@ private fun ShelfTaskCard3D(
                 }
             }
 
-            // Depth darkening overlay for outer arc cards
             if (shadeAlpha > 0.01f) {
                 Box(
                     modifier = Modifier
