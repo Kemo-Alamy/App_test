@@ -62,14 +62,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.tasks3d.app.R
 import com.tasks3d.app.data.TaskEntity
 import com.tasks3d.app.data.TaskListEntity
 import com.tasks3d.app.ui.components.Animated3DCheckbox
+import com.tasks3d.app.ui.theme.LocalStrings
 import com.tasks3d.app.ui.theme.StarGold
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -104,6 +103,7 @@ fun TaskDetailSheet(
     val isEditing = existing != null
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
+    val strings = LocalStrings.current
 
     var title by remember(existing?.id) { mutableStateOf(existing?.title ?: "") }
     var notes by remember(existing?.id) { mutableStateOf(existing?.notes ?: "") }
@@ -169,12 +169,12 @@ fun TaskDetailSheet(
                     IconButton(onClick = { showListMenu = true }) {
                         Icon(
                             imageVector = Icons.Rounded.DriveFileMove,
-                            contentDescription = stringResource(R.string.move_to_list)
+                            contentDescription = strings.moveToList
                         )
                     }
                     Text(
                         text = lists.firstOrNull { it.id == selectedListId }?.name
-                            ?: stringResource(R.string.default_list_name),
+                            ?: strings.defaultListName,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clickable { showListMenu = true }
@@ -210,7 +210,7 @@ fun TaskDetailSheet(
                         }) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = stringResource(R.string.delete),
+                                contentDescription = strings.delete,
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -221,7 +221,7 @@ fun TaskDetailSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                placeholder = { Text(stringResource(R.string.task_title_hint)) },
+                placeholder = { Text(strings.taskTitleHint) },
                 singleLine = false,
                 maxLines = 3,
                 shape = RoundedCornerShape(16.dp),
@@ -233,7 +233,7 @@ fun TaskDetailSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                placeholder = { Text(stringResource(R.string.task_notes_hint)) },
+                placeholder = { Text(strings.taskNotesHint) },
                 leadingIcon = { Icon(Icons.Rounded.Notes, contentDescription = null) },
                 minLines = 2,
                 maxLines = 4,
@@ -255,21 +255,21 @@ fun TaskDetailSheet(
                         dueMillis = presetDateMillis(0)
                         hasTime = false
                     },
-                    label = { Text(stringResource(R.string.today)) }
+                    label = { Text(strings.today) }
                 )
                 AssistChip(
                     onClick = {
                         dueMillis = presetDateMillis(1)
                         hasTime = false
                     },
-                    label = { Text(stringResource(R.string.tomorrow)) }
+                    label = { Text(strings.tomorrow) }
                 )
                 AssistChip(
                     onClick = {
                         dueMillis = presetDateMillis(7)
                         hasTime = false
                     },
-                    label = { Text(stringResource(R.string.next_week)) }
+                    label = { Text(strings.nextWeek) }
                 )
                 AssistChip(
                     onClick = { showDatePicker = true },
@@ -285,7 +285,7 @@ fun TaskDetailSheet(
                             if (dueMillis != null) {
                                 formatDueDate(dueMillis!!, hasTime)
                             } else {
-                                stringResource(R.string.add_date_time)
+                                strings.addDateTime
                             }
                         )
                     }
@@ -309,7 +309,7 @@ fun TaskDetailSheet(
                     }) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.clear_date),
+                            contentDescription = strings.clearDate,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -326,14 +326,14 @@ fun TaskDetailSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.reminder_label),
+                    text = strings.reminderLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 FilterChip(
                     selected = reminderMode == 0,
                     onClick = { ensureNotificationPermissionAndSet(0) },
-                    label = { Text(stringResource(R.string.reminder_off)) }
+                    label = { Text(strings.reminderOff) }
                 )
                 FilterChip(
                     selected = reminderMode == 1,
@@ -341,7 +341,7 @@ fun TaskDetailSheet(
                     leadingIcon = {
                         Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text(stringResource(R.string.reminder_notification)) }
+                    label = { Text(strings.reminderNotification) }
                 )
                 FilterChip(
                     selected = reminderMode == 2,
@@ -349,7 +349,7 @@ fun TaskDetailSheet(
                     leadingIcon = {
                         Icon(Icons.Rounded.Alarm, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
-                    label = { Text(stringResource(R.string.reminder_alarm)) }
+                    label = { Text(strings.reminderAlarm) }
                 )
             }
 
@@ -371,22 +371,22 @@ fun TaskDetailSheet(
                 FilterChip(
                     selected = repeatRule == 0,
                     onClick = { repeatRule = 0 },
-                    label = { Text(stringResource(R.string.repeat_none)) }
+                    label = { Text(strings.repeatNone) }
                 )
                 FilterChip(
                     selected = repeatRule == 1,
                     onClick = { repeatRule = 1 },
-                    label = { Text(stringResource(R.string.repeat_daily)) }
+                    label = { Text(strings.repeatDaily) }
                 )
                 FilterChip(
                     selected = repeatRule == 2,
                     onClick = { repeatRule = 2 },
-                    label = { Text(stringResource(R.string.repeat_weekly)) }
+                    label = { Text(strings.repeatWeekly) }
                 )
                 FilterChip(
                     selected = repeatRule == 3,
                     onClick = { repeatRule = 3 },
-                    label = { Text(stringResource(R.string.repeat_monthly)) }
+                    label = { Text(strings.repeatMonthly) }
                 )
             }
 
@@ -397,24 +397,24 @@ fun TaskDetailSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.priority_label),
+                    text = strings.priorityLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 FilterChip(
                     selected = priority == 0,
                     onClick = { priority = 0 },
-                    label = { Text(stringResource(R.string.priority_normal)) }
+                    label = { Text(strings.priorityNormal) }
                 )
                 FilterChip(
                     selected = priority == 1,
                     onClick = { priority = 1 },
-                    label = { Text(stringResource(R.string.priority_medium)) }
+                    label = { Text(strings.priorityMedium) }
                 )
                 FilterChip(
                     selected = priority == 2,
                     onClick = { priority = 2 },
-                    label = { Text(stringResource(R.string.priority_high)) }
+                    label = { Text(strings.priorityHigh) }
                 )
             }
 
@@ -424,7 +424,7 @@ fun TaskDetailSheet(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = stringResource(R.string.add_subtask),
+                    text = strings.addSubtask,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -452,7 +452,7 @@ fun TaskDetailSheet(
                         IconButton(onClick = { onDeleteSubtask(sub) }) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.delete),
+                                contentDescription = strings.delete,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -466,7 +466,7 @@ fun TaskDetailSheet(
                     OutlinedTextField(
                         value = newSubtaskText,
                         onValueChange = { newSubtaskText = it },
-                        placeholder = { Text(stringResource(R.string.subtask_hint)) },
+                        placeholder = { Text(strings.subtaskHint) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
@@ -482,7 +482,7 @@ fun TaskDetailSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.add_subtask)
+                            contentDescription = strings.addSubtask
                         )
                     }
                 }
@@ -495,7 +495,7 @@ fun TaskDetailSheet(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
+                    Text(strings.cancel)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -531,7 +531,7 @@ fun TaskDetailSheet(
                         onDismiss()
                     }
                 ) {
-                    Text(stringResource(R.string.save))
+                    Text(strings.save)
                 }
             }
 
@@ -561,12 +561,12 @@ fun TaskDetailSheet(
                     }
                     showDatePicker = false
                 }) {
-                    Text(stringResource(R.string.save))
+                    Text(strings.save)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(strings.cancel)
                 }
             }
         ) {
@@ -595,12 +595,12 @@ fun TaskDetailSheet(
                     hasTime = true
                     showTimePicker = false
                 }) {
-                    Text(stringResource(R.string.save))
+                    Text(strings.save)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(strings.cancel)
                 }
             },
             text = {

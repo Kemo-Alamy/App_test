@@ -86,14 +86,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.tasks3d.app.R
 import com.tasks3d.app.data.SortOption
 import com.tasks3d.app.data.TaskEntity
 import com.tasks3d.app.data.TaskListEntity
@@ -102,6 +99,7 @@ import com.tasks3d.app.ui.components.Curved3DTaskShelf
 import com.tasks3d.app.ui.components.Floating3DCrystalBadge
 import com.tasks3d.app.ui.components.Glass3DCard
 import com.tasks3d.app.ui.components.Motion3DBackground
+import com.tasks3d.app.ui.theme.LocalStrings
 import com.tasks3d.app.ui.theme.PriorityAmber
 import com.tasks3d.app.ui.theme.PriorityCrimson
 import com.tasks3d.app.ui.theme.StarGold
@@ -111,8 +109,8 @@ import com.tasks3d.app.ui.theme.StarGold
 fun TasksScreen(viewModel: TasksViewModel) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val strings = LocalStrings.current
 
     var showCreateSheet by remember { mutableStateOf(false) }
     var editingTaskId by remember { mutableStateOf<Long?>(null) }
@@ -123,13 +121,13 @@ fun TasksScreen(viewModel: TasksViewModel) {
     var showSearchBar by remember { mutableStateOf(false) }
     var isCurvedShelfMode by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(strings) {
         viewModel.snackbarEvents.collect { event ->
             when (event) {
                 is SnackbarEvent.TaskCompleted -> {
                     val result = snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.task_completed_msg),
-                        actionLabel = context.getString(R.string.undo),
+                        message = strings.taskCompletedMsg,
+                        actionLabel = strings.undo,
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
@@ -138,8 +136,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
                 }
                 is SnackbarEvent.TaskDeleted -> {
                     val result = snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.task_deleted_msg),
-                        actionLabel = context.getString(R.string.undo),
+                        message = strings.taskDeletedMsg,
+                        actionLabel = strings.undo,
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
@@ -178,7 +176,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = stringResource(R.string.app_name),
+                                text = strings.appName,
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
@@ -188,7 +186,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                             IconButton(onClick = { isCurvedShelfMode = !isCurvedShelfMode }) {
                                 Icon(
                                     imageVector = if (isCurvedShelfMode) Icons.Rounded.ViewList else Icons.Rounded.ViewCarousel,
-                                    contentDescription = stringResource(R.string.toggle_view_mode)
+                                    contentDescription = strings.toggleViewMode
                                 )
                             }
 
@@ -209,7 +207,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text(stringResource(R.string.language_label))
+                                Text(strings.languageLabel)
                             }
 
                             IconButton(onClick = { viewModel.toggleTheme() }) {
@@ -223,7 +221,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 IconButton(onClick = { showSortMenu = true }) {
                                     Icon(
                                         imageVector = Icons.Rounded.SwapVert,
-                                        contentDescription = stringResource(R.string.sort_by)
+                                        contentDescription = strings.sortBy
                                     )
                                 }
                                 DropdownMenu(
@@ -231,28 +229,28 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                     onDismissRequest = { showSortMenu = false }
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.sort_my_order)) },
+                                        text = { Text(strings.sortMyOrder) },
                                         onClick = {
                                             viewModel.setSortOption(SortOption.MY_ORDER)
                                             showSortMenu = false
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.sort_date)) },
+                                        text = { Text(strings.sortDate) },
                                         onClick = {
                                             viewModel.setSortOption(SortOption.DUE_DATE)
                                             showSortMenu = false
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.sort_starred)) },
+                                        text = { Text(strings.sortStarred) },
                                         onClick = {
                                             viewModel.setSortOption(SortOption.STARRED_FIRST)
                                             showSortMenu = false
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.sort_priority)) },
+                                        text = { Text(strings.sortPriority) },
                                         onClick = {
                                             viewModel.setSortOption(SortOption.PRIORITY_HIGH)
                                             showSortMenu = false
@@ -278,7 +276,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                             leadingIcon = {
                                                 Icon(Icons.Rounded.Edit, contentDescription = null)
                                             },
-                                            text = { Text(stringResource(R.string.rename)) },
+                                            text = { Text(strings.rename) },
                                             onClick = {
                                                 renamingList = currentList
                                                 showMoreMenu = false
@@ -289,7 +287,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                                 leadingIcon = {
                                                     Icon(Icons.Rounded.DeleteOutline, contentDescription = null)
                                                 },
-                                                text = { Text(stringResource(R.string.delete_completed)) },
+                                                text = { Text(strings.deleteCompleted) },
                                                 onClick = {
                                                     viewModel.deleteAllCompletedInCurrentList()
                                                     showMoreMenu = false
@@ -307,7 +305,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                                 },
                                                 text = {
                                                     Text(
-                                                        stringResource(R.string.delete_list),
+                                                        strings.deleteList,
                                                         color = MaterialTheme.colorScheme.error
                                                     )
                                                 },
@@ -327,7 +325,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                         OutlinedTextField(
                             value = state.searchQuery,
                             onValueChange = { viewModel.updateSearchQuery(it) },
-                            placeholder = { Text(stringResource(R.string.search_hint)) },
+                            placeholder = { Text(strings.searchHint) },
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                             singleLine = true,
                             shape = RoundedCornerShape(18.dp),
@@ -360,7 +358,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                         }
 
                         ListTabChip(
-                            label = stringResource(R.string.new_list),
+                            label = strings.newList,
                             selected = false,
                             onClick = { showNewListDialog = true }
                         )
@@ -377,7 +375,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.add_task),
+                        contentDescription = strings.addTask,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -408,24 +406,20 @@ fun TasksScreen(viewModel: TasksViewModel) {
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = stringResource(
-                                    if (state.selectedListId == STARRED_LIST_ID) {
-                                        R.string.no_starred_title
-                                    } else {
-                                        R.string.no_tasks_title
-                                    }
-                                ),
+                                text = if (state.selectedListId == STARRED_LIST_ID) {
+                                    strings.noStarredTitle
+                                } else {
+                                    strings.noTasksTitle
+                                },
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = stringResource(
-                                    if (state.selectedListId == STARRED_LIST_ID) {
-                                        R.string.no_starred_subtitle
-                                    } else {
-                                        R.string.no_tasks_subtitle
-                                    }
-                                ),
+                                text = if (state.selectedListId == STARRED_LIST_ID) {
+                                    strings.noStarredSubtitle
+                                } else {
+                                    strings.noTasksSubtitle
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -557,7 +551,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = stringResource(R.string.completed_section, state.completedTasks.size),
+                                    text = strings.completedSection(state.completedTasks.size),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -605,7 +599,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                             IconButton(onClick = { viewModel.deleteTask(completed) }) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.DeleteOutline,
-                                                    contentDescription = stringResource(R.string.delete),
+                                                    contentDescription = strings.delete,
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
@@ -658,7 +652,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
 
     if (showNewListDialog) {
         ListNameDialog(
-            title = stringResource(R.string.create_list_title),
+            title = strings.createListTitle,
             initialName = "",
             onDismiss = { showNewListDialog = false },
             onConfirm = { name ->
@@ -670,7 +664,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
 
     renamingList?.let { target ->
         ListNameDialog(
-            title = stringResource(R.string.rename_list_title),
+            title = strings.renameListTitle,
             initialName = target.name,
             onDismiss = { renamingList = null },
             onConfirm = { name ->
@@ -687,6 +681,7 @@ private fun Progress3DBanner(
     total: Int,
     darkTheme: Boolean
 ) {
+    val strings = LocalStrings.current
     val ratio = if (total > 0) completed.toFloat() / total.toFloat() else 0f
     val animatedProgress by animateFloatAsState(
         targetValue = ratio,
@@ -718,7 +713,7 @@ private fun Progress3DBanner(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = stringResource(R.string.progress_label, completed, total),
+                        text = strings.progressLabel(completed, total),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -794,6 +789,7 @@ private fun Task3DItemCard(
     onToggleSubtask: (TaskEntity) -> Unit,
     onClick: () -> Unit
 ) {
+    val strings = LocalStrings.current
     val task = bundle.task
     val isOverdue = task.dueDateMillis != null && task.dueDateMillis < System.currentTimeMillis()
 
@@ -905,9 +901,7 @@ private fun Task3DItemCard(
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
-                                            text = stringResource(
-                                                if (task.reminderMode == 2) R.string.alarm_badge else R.string.notif_badge
-                                            ),
+                                            text = if (task.reminderMode == 2) strings.alarmBadge else strings.notifBadge,
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.secondary
                                         )
@@ -973,6 +967,7 @@ private fun ListNameDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
+    val strings = LocalStrings.current
     var name by remember { mutableStateOf(initialName) }
 
     AlertDialog(
@@ -982,7 +977,7 @@ private fun ListNameDialog(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                placeholder = { Text(stringResource(R.string.list_name_hint)) },
+                placeholder = { Text(strings.listNameHint) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -993,12 +988,12 @@ private fun ListNameDialog(
                 enabled = name.isNotBlank(),
                 onClick = { onConfirm(name) }
             ) {
-                Text(stringResource(R.string.save))
+                Text(strings.save)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
+                Text(strings.cancel)
             }
         }
     )
