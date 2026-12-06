@@ -31,6 +31,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE isStarred = 1 ORDER BY createdAt DESC")
     fun observeStarredTasks(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks WHERE id = :taskId LIMIT 1")
+    suspend fun getTaskById(taskId: Long): TaskEntity?
+
     @Query("SELECT * FROM tasks WHERE parentTaskId = :parentId")
     suspend fun getSubtasksOnce(parentId: Long): List<TaskEntity>
 

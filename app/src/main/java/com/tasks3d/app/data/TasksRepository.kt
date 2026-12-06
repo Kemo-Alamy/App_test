@@ -71,6 +71,7 @@ class TasksRepository(context: Context) {
         priority: Int = 0,
         reminderMode: Int = 0,
         repeatRule: Int = 0,
+        alarmSoundUri: String = "",
         parentTaskId: Long? = null
     ): Long {
         val entity = TaskEntity(
@@ -83,7 +84,8 @@ class TasksRepository(context: Context) {
             isStarred = isStarred,
             priority = priority,
             reminderMode = reminderMode,
-            repeatRule = repeatRule
+            repeatRule = repeatRule,
+            alarmSoundUri = alarmSoundUri
         )
         val id = dao.insertTask(entity)
         scheduler.schedule(entity.copy(id = id))
@@ -93,6 +95,13 @@ class TasksRepository(context: Context) {
     suspend fun updateTask(task: TaskEntity) {
         dao.updateTask(task)
         scheduler.schedule(task)
+    }
+
+    suspend fun markTaskCompletedById(taskId: Long) {
+        val task = dao.getTaskById(taskId) ?: return
+        if (!task.isCompleted) {
+            toggleTaskCompleted(task)
+        }
     }
 
     suspend fun toggleTaskCompleted(task: TaskEntity): TaskEntity {
@@ -105,7 +114,10 @@ class TasksRepository(context: Context) {
         if (nowCompleted) {
             scheduler.cancel(updated.id)
             if (updated.repeatRule > 0 && updated.parentTaskId == null) {
-                val nextDue = computeNextOccurrence(updated.dueDateMillis ?: System.currentTimeMillis(), updated.repeatRule)
+                val nextDue = computeNextOccurrence(
+                    updated.dueDateMillis ?: System.currentTimeMillis(),
+                    updated.repeatRule
+                )
                 val nextTask = updated.copy(
                     id = 0,
                     isCompleted = false,
@@ -123,12 +135,18 @@ class TasksRepository(context: Context) {
     }
 
     private fun computeNextOccurrence(baseMillis: Long, repeatRule: Int): Long {
+        val now = System.currentTimeMillis()
         val cal = Calendar.getInstance().apply { timeInMillis = baseMillis }
-        when (repeatRule) {
-            1 -> cal.add(Calendar.DAY_OF_YEAR, 1)
-            2 -> cal.add(Calendar.WEEK_OF_YEAR, 1)
-            3 -> cal.add(Calendar.MONTH, 1)
-        }
+        var guard = 0
+        do {
+            when (repeatRule) {
+                1 -> cal.add(Calendar.DAY_OF_YEAR, 1)
+                2 -> cal.add(Calendar.WEEK_OF_YEAR, 1)
+                3 -> cal.add(Calendar.MONTH, 1)
+                else -> break
+            }
+            guard++
+        } while (cal.timeInMillis <= now && guard < 400)
         return cal.timeInMillis
     }
 

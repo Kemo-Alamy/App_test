@@ -32,6 +32,7 @@ data class TaskEntity(
     val priority: Int = 0,
     val reminderMode: Int = 0,
     val repeatRule: Int = 0,
+    val alarmSoundUri: String = "",
     val sortOrder: Int = 0,
     val createdAt: Long = System.currentTimeMillis()
 )
