@@ -38,7 +38,7 @@ fun Animated3DCheckbox(
     val haptic = LocalHapticFeedback.current
 
     val scale by animateFloatAsState(
-        targetValue = if (checked) 1.12f else 1f,
+        targetValue = if (checked) 1.15f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -86,10 +86,7 @@ fun Animated3DCheckbox(
                 }
         ) {
             val radius = this.size.minDimension / 2f
-            drawCircle(
-                color = fillColor,
-                radius = radius
-            )
+            drawCircle(color = fillColor, radius = radius)
             drawCircle(
                 color = borderColor,
                 radius = radius,

@@ -8,7 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -35,7 +38,7 @@ fun Glass3DCard(
     var isPressed by remember { mutableStateOf(false) }
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.975f else 1f,
+        targetValue = if (isPressed) 0.965f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -44,25 +47,27 @@ fun Glass3DCard(
     )
 
     val tiltX by animateFloatAsState(
-        targetValue = if (isPressed) 3.5f else 0f,
+        targetValue = if (isPressed) 6f else 1.5f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "card_3d_tilt_x"
     )
 
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
 
     val surfaceBrush = if (darkTheme) {
-        Brush.linearGradient(
+        Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF1A2444).copy(alpha = 0.88f),
-                Color(0xFF10172D).copy(alpha = 0.76f)
+                Color(0xFF1F2B52).copy(alpha = 0.92f),
+                Color(0xFF121A34).copy(alpha = 0.84f),
+                Color(0xFF0B1022).copy(alpha = 0.94f)
             )
         )
     } else {
-        Brush.linearGradient(
+        Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.95f),
-                Color(0xFFF3F7FF).copy(alpha = 0.85f)
+                Color.White.copy(alpha = 0.98f),
+                Color(0xFFF3F7FF).copy(alpha = 0.92f),
+                Color(0xFFE4ECFA).copy(alpha = 0.94f)
             )
         )
     }
@@ -70,58 +75,90 @@ fun Glass3DCard(
     val borderBrush = if (isHighlighted) {
         Brush.linearGradient(
             colors = listOf(
-                Color(0xFF38BDF8).copy(alpha = 0.75f),
-                Color(0xFF8B5CF6).copy(alpha = 0.55f)
+                Color(0xFF38BDF8).copy(alpha = 0.9f),
+                Color(0xFFA855F7).copy(alpha = 0.7f)
             )
         )
     } else if (darkTheme) {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.18f),
-                Color.White.copy(alpha = 0.04f)
+                Color.White.copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.06f)
             )
         )
     } else {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.9f),
-                Color(0xFFCBD5E1).copy(alpha = 0.55f)
+                Color.White,
+                Color(0xFF94A3B8).copy(alpha = 0.45f)
             )
         )
     }
 
-    Surface(
+    val bevelColor = if (darkTheme) {
+        if (isHighlighted) Color(0xFF38BDF8).copy(alpha = 0.35f) else Color(0xFF040712)
+    } else {
+        if (isHighlighted) Color(0xFF2563EB).copy(alpha = 0.25f) else Color(0xFFCBD5E1)
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 rotationX = tiltX
-                cameraDistance = 14f * density
+                cameraDistance = 12f * density
             }
-            .shadow(
-                elevation = if (darkTheme) 14.dp else 10.dp,
-                shape = shape,
-                ambientColor = if (darkTheme) Color(0xFF38BDF8) else Color(0xFF2563EB),
-                spotColor = if (darkTheme) Color(0xFF8B5CF6) else Color(0xFF6366F1)
-            )
-            .pointerInput(onClick) {
-                detectTapGestures(
-                    onPress = {
-                        isPressed = true
-                        tryAwaitRelease()
-                        isPressed = false
-                    },
-                    onTap = { onClick() }
-                )
-            },
-        shape = shape,
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, borderBrush)
     ) {
         Box(
-            modifier = Modifier.background(surfaceBrush),
-            content = content
+            modifier = Modifier
+                .matchParentSize()
+                .padding(top = 5.dp)
+                .shadow(
+                    elevation = if (darkTheme) 18.dp else 12.dp,
+                    shape = shape,
+                    ambientColor = if (darkTheme) Color(0xFF38BDF8) else Color(0xFF2563EB),
+                    spotColor = if (darkTheme) Color(0xFFA855F7) else Color(0xFF7C3AED)
+                )
+                .background(bevelColor, shape)
         )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 5.dp)
+                .pointerInput(onClick) {
+                    detectTapGestures(
+                        onPress = {
+                            isPressed = true
+                            tryAwaitRelease()
+                            isPressed = false
+                        },
+                        onTap = { onClick() }
+                    )
+                },
+            shape = shape,
+            color = Color.Transparent,
+            border = BorderStroke(1.2.dp, borderBrush)
+        ) {
+            Column(modifier = Modifier.background(surfaceBrush)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = if (darkTheme) 0.42f else 0.85f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Box(content = content)
+            }
+        }
     }
 }
