@@ -34,7 +34,7 @@ fun Animated3DCheckbox(
     size: Dp = 24.dp
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val outline = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+    val outline = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
     val haptic = LocalHapticFeedback.current
 
     val scale by animateFloatAsState(

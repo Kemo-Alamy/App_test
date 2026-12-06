@@ -190,14 +190,14 @@ fun Curved3DTaskShelf(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(70.dp)
+                    .height(64.dp)
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 8.dp)
             ) {
                 drawOval(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = if (darkTheme) 0.50f else 0.22f),
+                            Color.Black.copy(alpha = if (darkTheme) 0.40f else 0.16f),
                             Color.Transparent
                         )
                     )
@@ -213,7 +213,7 @@ fun Curved3DTaskShelf(
                     val screenX = sign(u) * integrateScreenX(abs(u), uDepth)
                     val screenY = heightPx * 0.16f * (1f - sc) - o * 14f
                     val rotY = sign(u) * min(1f, abs(u) / uDepth) * 44f * (1f - o)
-                    val shadeAlpha = min(0.55f, (1f - sc) * 0.68f)
+                    val shadeAlpha = min(0.45f, (1f - sc) * 0.55f)
                     val cardZ = 1000f - abs(r) * 10f + o * 120f
 
                     val cardWidthDp = with(density) { cardW.toDp() }
@@ -273,6 +273,7 @@ fun Curved3DTaskShelf(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                         contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(30.dp)
                     )
                 }
@@ -308,6 +309,7 @@ fun Curved3DTaskShelf(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(30.dp)
                     )
                 }
@@ -360,56 +362,32 @@ private fun ShelfTaskCard3D(
     val task = bundle.task
     val shape = RoundedCornerShape(24.dp)
     val isOverdue = task.dueDateMillis != null && task.dueDateMillis < System.currentTimeMillis()
+    val cardBg = MaterialTheme.colorScheme.surface
+    val cardText = MaterialTheme.colorScheme.onSurface
+    val cardMuted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    val bgBrush = if (darkTheme) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF202D57),
-                Color(0xFF111936),
-                Color(0xFF0A0F22)
-            )
-        )
+    val borderColor = if (task.isStarred || isCenter) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
     } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White,
-                Color(0xFFF2F6FF),
-                Color(0xFFE3ECFA)
-            )
-        )
-    }
-
-    val borderBrush = if (task.isStarred || isCenter) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0xFF38BDF8).copy(alpha = 0.9f),
-                Color(0xFFA855F7).copy(alpha = 0.75f)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (darkTheme) 0.25f else 0.9f),
-                Color.White.copy(alpha = 0.05f)
-            )
-        )
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
     }
 
     Surface(
         modifier = modifier
             .shadow(
-                elevation = if (isCenter) 26.dp else 10.dp,
+                elevation = if (isCenter) 18.dp else 8.dp,
                 shape = shape,
-                ambientColor = Color(0xFF38BDF8),
-                spotColor = Color(0xFFA855F7)
+                ambientColor = Color.Black.copy(alpha = 0.28f),
+                spotColor = Color.Black.copy(alpha = 0.28f)
             )
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
-        color = Color.Transparent,
-        border = BorderStroke(if (isCenter) 1.6.dp else 1.dp, borderBrush)
+        color = cardBg,
+        contentColor = cardText,
+        border = BorderStroke(if (isCenter) 1.4.dp else 1.dp, borderColor)
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(bgBrush)) {
+        Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -440,7 +418,7 @@ private fun ShelfTaskCard3D(
                         Icon(
                             imageVector = if (task.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             contentDescription = null,
-                            tint = if (task.isStarred) StarGold else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (task.isStarred) StarGold else cardMuted
                         )
                     }
                 }
@@ -449,6 +427,7 @@ private fun ShelfTaskCard3D(
                     Text(
                         text = task.title,
                         style = MaterialTheme.typography.headlineSmall,
+                        color = cardText,
                         maxLines = if (openFactor > 0.5f) 3 else 4,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -457,7 +436,7 @@ private fun ShelfTaskCard3D(
                         Text(
                             text = task.notes,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = cardMuted,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -478,6 +457,7 @@ private fun ShelfTaskCard3D(
                                 Text(
                                     text = sub.title,
                                     style = MaterialTheme.typography.bodyMedium,
+                                    color = if (sub.isCompleted) cardMuted else cardText,
                                     textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -496,9 +476,9 @@ private fun ShelfTaskCard3D(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = if (isOverdue) {
-                                MaterialTheme.colorScheme.error.copy(alpha = 0.18f)
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
                             } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                             }
                         ) {
                             Row(
@@ -524,7 +504,7 @@ private fun ShelfTaskCard3D(
                         Icon(
                             imageVector = if (task.reminderMode == 2) Icons.Rounded.Alarm else Icons.Rounded.NotificationsActive,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
