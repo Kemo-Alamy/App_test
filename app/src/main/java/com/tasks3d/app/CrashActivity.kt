@@ -43,13 +43,13 @@ class CrashActivity : ComponentActivity() {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF0D1117))
+                        .background(Color(0xFF121316))
                         .statusBarsPadding()
                         .padding(16.dp)
                 ) {
                     Text(
                         text = "Crash Report / تقرير الخطأ",
-                        color = Color(0xFFFB7185),
+                        color = Color(0xFFEF4444),
                         fontSize = 20.sp
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -78,7 +78,7 @@ class CrashActivity : ComponentActivity() {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = trace,
-                        color = Color(0xFFE2E8F0),
+                        color = Color(0xFFE5E7EB),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         modifier = Modifier
