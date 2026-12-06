@@ -1,5 +1,10 @@
 package com.tasks3d.app.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +21,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -53,9 +61,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.tasks3d.app.R
 import com.tasks3d.app.data.TaskEntity
 import com.tasks3d.app.data.TaskListEntity
@@ -73,7 +83,17 @@ fun TaskDetailSheet(
     lists: List<TaskListEntity>,
     currentListId: Long,
     onDismiss: () -> Unit,
-    onSaveNew: (title: String, notes: String, dueMillis: Long?, hasTime: Boolean, isStarred: Boolean, priority: Int, listId: Long) -> Unit,
+    onSaveNew: (
+        title: String,
+        notes: String,
+        dueMillis: Long?,
+        hasTime: Boolean,
+        isStarred: Boolean,
+        priority: Int,
+        reminderMode: Int,
+        repeatRule: Int,
+        listId: Long
+    ) -> Unit,
     onUpdateExisting: (TaskEntity) -> Unit,
     onAddSubtask: (parentId: Long, listId: Long, title: String) -> Unit,
     onToggleSubtask: (TaskEntity) -> Unit,
@@ -83,6 +103,7 @@ fun TaskDetailSheet(
     val existing = taskWithSubtasks?.task
     val isEditing = existing != null
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
 
     var title by remember(existing?.id) { mutableStateOf(existing?.title ?: "") }
     var notes by remember(existing?.id) { mutableStateOf(existing?.notes ?: "") }
@@ -92,6 +113,8 @@ fun TaskDetailSheet(
         mutableStateOf(existing?.isStarred ?: (currentListId == STARRED_LIST_ID))
     }
     var priority by remember(existing?.id) { mutableIntStateOf(existing?.priority ?: 0) }
+    var reminderMode by remember(existing?.id) { mutableIntStateOf(existing?.reminderMode ?: 0) }
+    var repeatRule by remember(existing?.id) { mutableIntStateOf(existing?.repeatRule ?: 0) }
     var selectedListId by remember(existing?.id) {
         mutableStateOf(
             existing?.listId ?: lists.firstOrNull { it.id == currentListId }?.id
@@ -103,6 +126,27 @@ fun TaskDetailSheet(
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showListMenu by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    fun ensureNotificationPermissionAndSet(mode: Int) {
+        if (mode > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        if (mode > 0 && dueMillis == null) {
+            dueMillis = defaultNextHourMillis()
+            hasTime = true
+        }
+        reminderMode = mode
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -190,12 +234,7 @@ fun TaskDetailSheet(
                 value = notes,
                 onValueChange = { notes = it },
                 placeholder = { Text(stringResource(R.string.task_notes_hint)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Notes,
-                        contentDescription = null
-                    )
-                },
+                leadingIcon = { Icon(Icons.Rounded.Notes, contentDescription = null) },
                 minLines = 2,
                 maxLines = 4,
                 shape = RoundedCornerShape(16.dp),
@@ -204,7 +243,6 @@ fun TaskDetailSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Quick Date Presets + Custom Picker
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -262,19 +300,12 @@ fun TaskDetailSheet(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
-                        label = {
-                            Text(
-                                if (hasTime) {
-                                    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(dueMillis!!))
-                                } else {
-                                    "09:00"
-                                }
-                            )
-                        }
+                        label = { Text(formatTime12h(dueMillis!!)) }
                     )
                     IconButton(onClick = {
                         dueMillis = null
                         hasTime = false
+                        reminderMode = 0
                     }) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
@@ -287,7 +318,80 @@ fun TaskDetailSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Priority selector
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.reminder_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FilterChip(
+                    selected = reminderMode == 0,
+                    onClick = { ensureNotificationPermissionAndSet(0) },
+                    label = { Text(stringResource(R.string.reminder_off)) }
+                )
+                FilterChip(
+                    selected = reminderMode == 1,
+                    onClick = { ensureNotificationPermissionAndSet(1) },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text(stringResource(R.string.reminder_notification)) }
+                )
+                FilterChip(
+                    selected = reminderMode == 2,
+                    onClick = { ensureNotificationPermissionAndSet(2) },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Alarm, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text(stringResource(R.string.reminder_alarm)) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Repeat,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FilterChip(
+                    selected = repeatRule == 0,
+                    onClick = { repeatRule = 0 },
+                    label = { Text(stringResource(R.string.repeat_none)) }
+                )
+                FilterChip(
+                    selected = repeatRule == 1,
+                    onClick = { repeatRule = 1 },
+                    label = { Text(stringResource(R.string.repeat_daily)) }
+                )
+                FilterChip(
+                    selected = repeatRule == 2,
+                    onClick = { repeatRule = 2 },
+                    label = { Text(stringResource(R.string.repeat_weekly)) }
+                )
+                FilterChip(
+                    selected = repeatRule == 3,
+                    onClick = { repeatRule = 3 },
+                    label = { Text(stringResource(R.string.repeat_monthly)) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -406,11 +510,23 @@ fun TaskDetailSheet(
                                     hasTime = hasTime,
                                     isStarred = isStarred,
                                     priority = priority,
+                                    reminderMode = reminderMode,
+                                    repeatRule = repeatRule,
                                     listId = selectedListId
                                 )
                             )
                         } else {
-                            onSaveNew(title, notes, dueMillis, hasTime, isStarred, priority, selectedListId)
+                            onSaveNew(
+                                title,
+                                notes,
+                                dueMillis,
+                                hasTime,
+                                isStarred,
+                                priority,
+                                reminderMode,
+                                repeatRule,
+                                selectedListId
+                            )
                         }
                         onDismiss()
                     }
@@ -438,8 +554,8 @@ fun TaskDetailSheet(
                             cal.set(Calendar.HOUR_OF_DAY, oldCal.get(Calendar.HOUR_OF_DAY))
                             cal.set(Calendar.MINUTE, oldCal.get(Calendar.MINUTE))
                         } else {
-                            cal.set(Calendar.HOUR_OF_DAY, 23)
-                            cal.set(Calendar.MINUTE, 59)
+                            cal.set(Calendar.HOUR_OF_DAY, 9)
+                            cal.set(Calendar.MINUTE, 0)
                         }
                         dueMillis = cal.timeInMillis
                     }
@@ -463,7 +579,7 @@ fun TaskDetailSheet(
         val timePickerState = rememberTimePickerState(
             initialHour = if (hasTime) currentCal.get(Calendar.HOUR_OF_DAY) else 9,
             initialMinute = if (hasTime) currentCal.get(Calendar.MINUTE) else 0,
-            is24Hour = true
+            is24Hour = false
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
@@ -494,16 +610,28 @@ fun TaskDetailSheet(
     }
 }
 
-private fun presetDateMillis(daysAhead: Int): Long {
+private fun defaultNextHourMillis(): Long {
     return Calendar.getInstance().apply {
-        add(Calendar.DAY_OF_YEAR, daysAhead)
-        set(Calendar.HOUR_OF_DAY, 23)
-        set(Calendar.MINUTE, 59)
+        add(Calendar.HOUR_OF_DAY, 1)
+        set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0)
     }.timeInMillis
 }
 
+private fun presetDateMillis(daysAhead: Int): Long {
+    return Calendar.getInstance().apply {
+        add(Calendar.DAY_OF_YEAR, daysAhead)
+        set(Calendar.HOUR_OF_DAY, 9)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+    }.timeInMillis
+}
+
+fun formatTime12h(millis: Long): String {
+    return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(millis))
+}
+
 fun formatDueDate(millis: Long, hasTime: Boolean): String {
-    val pattern = if (hasTime) "EEE, d MMM • HH:mm" else "EEE, d MMM"
+    val pattern = if (hasTime) "EEE, d MMM • h:mm a" else "EEE, d MMM"
     return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
 }

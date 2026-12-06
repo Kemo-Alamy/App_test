@@ -243,6 +243,8 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         hasTime: Boolean = false,
         isStarred: Boolean = false,
         priority: Int = 0,
+        reminderMode: Int = 0,
+        repeatRule: Int = 0,
         targetListId: Long? = null,
         parentTaskId: Long? = null
     ) {
@@ -263,6 +265,8 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
                 hasTime = hasTime,
                 isStarred = star,
                 priority = priority,
+                reminderMode = reminderMode,
+                repeatRule = repeatRule,
                 parentTaskId = parentTaskId
             )
         }

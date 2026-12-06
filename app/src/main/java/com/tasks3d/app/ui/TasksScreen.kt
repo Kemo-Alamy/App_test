@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
@@ -39,15 +40,20 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,8 +66,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,12 +98,15 @@ import com.tasks3d.app.data.SortOption
 import com.tasks3d.app.data.TaskEntity
 import com.tasks3d.app.data.TaskListEntity
 import com.tasks3d.app.ui.components.Animated3DCheckbox
+import com.tasks3d.app.ui.components.Curved3DTaskShelf
+import com.tasks3d.app.ui.components.Floating3DCrystalBadge
 import com.tasks3d.app.ui.components.Glass3DCard
 import com.tasks3d.app.ui.components.Motion3DBackground
 import com.tasks3d.app.ui.theme.PriorityAmber
 import com.tasks3d.app.ui.theme.PriorityCrimson
 import com.tasks3d.app.ui.theme.StarGold
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(viewModel: TasksViewModel) {
     val state by viewModel.uiState.collectAsState()
@@ -109,6 +121,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
     var showSortMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
+    var isCurvedShelfMode by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { event ->
@@ -154,17 +167,31 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Floating3DCrystalBadge(
+                                darkTheme = state.isDarkTheme,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { isCurvedShelfMode = !isCurvedShelfMode }) {
+                                Icon(
+                                    imageVector = if (isCurvedShelfMode) Icons.Rounded.ViewList else Icons.Rounded.ViewCarousel,
+                                    contentDescription = stringResource(R.string.toggle_view_mode)
+                                )
+                            }
+
                             IconButton(onClick = {
                                 showSearchBar = !showSearchBar
                                 if (!showSearchBar) viewModel.updateSearchQuery("")
@@ -179,9 +206,9 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 Icon(
                                     imageVector = Icons.Rounded.Translate,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
                                 Text(stringResource(R.string.language_label))
                             }
 
@@ -346,7 +373,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.shadow(16.dp, CircleShape)
+                    modifier = Modifier.shadow(20.dp, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
@@ -375,15 +402,9 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 .padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = if (state.selectedListId == STARRED_LIST_ID) {
-                                    Icons.Rounded.Star
-                                } else {
-                                    Icons.Rounded.CheckCircleOutline
-                                },
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(52.dp)
+                            Floating3DCrystalBadge(
+                                darkTheme = state.isDarkTheme,
+                                modifier = Modifier.size(64.dp)
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(
@@ -411,6 +432,35 @@ fun TasksScreen(viewModel: TasksViewModel) {
                         }
                     }
                 }
+            } else if (isCurvedShelfMode && state.activeTasks.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    if (state.totalParentTasks > 0) {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            Progress3DBanner(
+                                completed = state.completedParentTasks,
+                                total = state.totalParentTasks,
+                                darkTheme = state.isDarkTheme
+                            )
+                        }
+                    }
+
+                    Curved3DTaskShelf(
+                        tasks = state.activeTasks,
+                        darkTheme = state.isDarkTheme,
+                        onToggleTask = { viewModel.toggleTaskCompleted(it) },
+                        onToggleStar = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.toggleTaskStarred(it)
+                        },
+                        onToggleSubtask = { viewModel.toggleTaskCompleted(it) },
+                        onOpenTask = { editingTaskId = it.task.id },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -435,17 +485,63 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     }
 
                     items(state.activeTasks, key = { it.task.id }) { bundle ->
-                        Task3DItemCard(
-                            bundle = bundle,
-                            darkTheme = state.isDarkTheme,
-                            onToggleTask = { viewModel.toggleTaskCompleted(bundle.task) },
-                            onToggleStar = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.toggleTaskStarred(bundle.task)
-                            },
-                            onToggleSubtask = { viewModel.toggleTaskCompleted(it) },
-                            onClick = { editingTaskId = bundle.task.id }
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                when (value) {
+                                    SwipeToDismissBoxValue.StartToEnd -> {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        viewModel.toggleTaskCompleted(bundle.task)
+                                        false
+                                    }
+                                    SwipeToDismissBoxValue.EndToStart -> {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        viewModel.deleteTask(bundle.task)
+                                        true
+                                    }
+                                    SwipeToDismissBoxValue.Settled -> false
+                                }
+                            }
                         )
+
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            backgroundContent = {
+                                val isCompleteSwipe = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                                val bgColor = when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+                                    SwipeToDismissBoxValue.Settled -> Color.Transparent
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(bgColor)
+                                        .padding(horizontal = 24.dp),
+                                    contentAlignment = if (isCompleteSwipe) Alignment.CenterStart else Alignment.CenterEnd
+                                ) {
+                                    if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                                        Icon(
+                                            imageVector = if (isCompleteSwipe) Icons.Rounded.CheckCircleOutline else Icons.Rounded.DeleteOutline,
+                                            contentDescription = null,
+                                            tint = if (isCompleteSwipe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Task3DItemCard(
+                                bundle = bundle,
+                                darkTheme = state.isDarkTheme,
+                                onToggleTask = { viewModel.toggleTaskCompleted(bundle.task) },
+                                onToggleStar = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.toggleTaskStarred(bundle.task)
+                                },
+                                onToggleSubtask = { viewModel.toggleTaskCompleted(it) },
+                                onClick = { editingTaskId = bundle.task.id }
+                            )
+                        }
                     }
 
                     if (state.completedTasks.isNotEmpty()) {
@@ -533,7 +629,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                 showCreateSheet = false
                 editingTaskId = null
             },
-            onSaveNew = { title, notes, due, hasTime, starred, priority, listId ->
+            onSaveNew = { title, notes, due, hasTime, starred, priority, reminderMode, repeatRule, listId ->
                 viewModel.addTask(
                     title = title,
                     notes = notes,
@@ -541,6 +637,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     hasTime = hasTime,
                     isStarred = starred,
                     priority = priority,
+                    reminderMode = reminderMode,
+                    repeatRule = repeatRule,
                     targetListId = listId
                 )
             },
@@ -602,39 +700,47 @@ private fun Progress3DBanner(
         isHighlighted = percent == 100,
         onClick = {}
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.progress_label, completed, total),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "$percent%",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+            Floating3DCrystalBadge(
+                darkTheme = darkTheme,
+                modifier = Modifier.size(34.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.progress_label, completed, total),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "$percent%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                    strokeCap = StrokeCap.Round
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(7.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
-                strokeCap = StrokeCap.Round
-            )
         }
     }
 }
@@ -655,8 +761,8 @@ private fun ListTabChip(
     } else {
         Brush.horizontalGradient(
             colors = listOf(
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.58f)
             )
         )
     }
@@ -740,39 +846,80 @@ private fun Task3DItemCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (task.dueDateMillis != null) {
+                    if (task.dueDateMillis != null || task.reminderMode > 0 || task.repeatRule > 0) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isOverdue) {
-                                MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
-                            } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                            }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Schedule,
-                                    contentDescription = null,
-                                    tint = if (isOverdue) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = formatDueDate(task.dueDateMillis, task.hasTime),
-                                    style = MaterialTheme.typography.labelMedium,
+                            if (task.dueDateMillis != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
                                     color = if (isOverdue) {
-                                        MaterialTheme.colorScheme.error
+                                        MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                                     }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Schedule,
+                                            contentDescription = null,
+                                            tint = if (isOverdue) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = formatDueDate(task.dueDateMillis, task.hasTime),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (isOverdue) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            if (task.reminderMode > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = if (task.reminderMode == 2) Icons.Rounded.Alarm else Icons.Rounded.NotificationsActive,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = stringResource(
+                                                if (task.reminderMode == 2) R.string.alarm_badge else R.string.notif_badge
+                                            ),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                }
+                            }
+                            if (task.repeatRule > 0) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Repeat,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
                         }
