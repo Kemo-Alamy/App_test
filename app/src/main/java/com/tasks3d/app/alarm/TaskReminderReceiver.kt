@@ -9,6 +9,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.tasks3d.app.MainActivity
 import com.tasks3d.app.R
 
@@ -19,10 +20,21 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra(EXTRA_TITLE) ?: context.getString(R.string.app_name)
         val notes = intent.getStringExtra(EXTRA_NOTES).orEmpty()
         val isAlarm = intent.getBooleanExtra(EXTRA_IS_ALARM, false)
+        val soundUriStr = intent.getStringExtra(EXTRA_SOUND_URI).orEmpty()
+
+        if (isAlarm) {
+            val serviceIntent = Intent(context, AlarmSoundService::class.java).apply {
+                putExtra(EXTRA_TASK_ID, taskId)
+                putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_NOTES, notes)
+                putExtra(EXTRA_SOUND_URI, soundUriStr)
+            }
+            ContextCompat.startForegroundService(context, serviceIntent)
+            return
+        }
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = if (isAlarm) CHANNEL_ALARM else CHANNEL_NOTIF
-        ensureChannel(context, manager, channelId, isAlarm)
+        ensureChannel(context, manager)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -34,55 +46,46 @@ class TaskReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val soundUri = if (isAlarm) {
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        } else {
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val completeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = NotificationActionReceiver.ACTION_MARK_COMPLETE
+            putExtra(EXTRA_TASK_ID, taskId)
         }
+        val completePending = PendingIntent.getBroadcast(
+            context,
+            (taskId + 4000).toInt(),
+            completeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
-        val builder = NotificationCompat.Builder(context, channelId)
+        val notifSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_NOTIF)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText(if (notes.isNotBlank()) notes else context.getString(R.string.app_name))
-            .setPriority(if (isAlarm) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
-            .setCategory(if (isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
-            .setSound(soundUri)
-            .setVibrate(if (isAlarm) longArrayOf(0, 500, 250, 500, 250, 700) else longArrayOf(0, 250, 150, 250))
+            .setSound(notifSound)
+            .setVibrate(longArrayOf(0, 250, 150, 250))
             .setContentIntent(contentPending)
-
-        if (isAlarm) {
-            builder.setFullScreenIntent(contentPending, true)
-        }
+            .addAction(android.R.drawable.checkbox_on_background, "Complete / تمت", completePending)
 
         manager.notify(taskId.toInt(), builder.build())
     }
 
-    private fun ensureChannel(
-        context: Context,
-        manager: NotificationManager,
-        channelId: String,
-        isAlarm: Boolean
-    ) {
-        if (manager.getNotificationChannel(channelId) != null) return
-        val name = if (isAlarm) {
-            context.getString(R.string.channel_alarm_name)
-        } else {
-            context.getString(R.string.channel_notif_name)
-        }
-        val soundUri = if (isAlarm) {
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        } else {
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        }
+    private fun ensureChannel(context: Context, manager: NotificationManager) {
+        if (manager.getNotificationChannel(CHANNEL_NOTIF) != null) return
+        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val audioAttr = AudioAttributes.Builder()
-            .setUsage(if (isAlarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-
-        val channel = NotificationChannel(channelId, name, NotificationManager.IMPORTANCE_HIGH).apply {
+        val channel = NotificationChannel(
+            CHANNEL_NOTIF,
+            context.getString(R.string.channel_notif_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
             enableVibration(true)
             setSound(soundUri, audioAttr)
         }
@@ -91,10 +94,10 @@ class TaskReminderReceiver : BroadcastReceiver() {
 
     companion object {
         const val CHANNEL_NOTIF = "tasks3d_notif_channel"
-        const val CHANNEL_ALARM = "tasks3d_alarm_channel"
         const val EXTRA_TASK_ID = "extra_task_id"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_NOTES = "extra_notes"
         const val EXTRA_IS_ALARM = "extra_is_alarm"
+        const val EXTRA_SOUND_URI = "extra_sound_uri"
     }
 }

@@ -22,6 +22,7 @@ class TaskReminderScheduler(private val context: Context) {
             putExtra(TaskReminderReceiver.EXTRA_TITLE, task.title)
             putExtra(TaskReminderReceiver.EXTRA_NOTES, task.notes)
             putExtra(TaskReminderReceiver.EXTRA_IS_ALARM, task.reminderMode == 2)
+            putExtra(TaskReminderReceiver.EXTRA_SOUND_URI, task.alarmSoundUri)
         }
 
         val pending = PendingIntent.getBroadcast(
