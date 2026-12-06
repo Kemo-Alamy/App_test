@@ -82,7 +82,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -96,7 +95,6 @@ import com.tasks3d.app.data.TaskEntity
 import com.tasks3d.app.data.TaskListEntity
 import com.tasks3d.app.ui.components.Animated3DCheckbox
 import com.tasks3d.app.ui.components.Curved3DTaskShelf
-import com.tasks3d.app.ui.components.Floating3DCrystalBadge
 import com.tasks3d.app.ui.components.Glass3DCard
 import com.tasks3d.app.ui.components.Motion3DBackground
 import com.tasks3d.app.ui.theme.LocalStrings
@@ -154,6 +152,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
         }
     }
 
+    val iconTint = MaterialTheme.colorScheme.onBackground
+
     Box(modifier = Modifier.fillMaxSize()) {
         Motion3DBackground(darkTheme = state.isDarkTheme)
 
@@ -165,28 +165,22 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Floating3DCrystalBadge(
-                                darkTheme = state.isDarkTheme,
-                                modifier = Modifier.size(30.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = strings.appName,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
+                        Text(
+                            text = strings.appName,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = iconTint
+                        )
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { isCurvedShelfMode = !isCurvedShelfMode }) {
                                 Icon(
                                     imageVector = if (isCurvedShelfMode) Icons.Rounded.ViewList else Icons.Rounded.ViewCarousel,
-                                    contentDescription = strings.toggleViewMode
+                                    contentDescription = strings.toggleViewMode,
+                                    tint = iconTint
                                 )
                             }
 
@@ -196,7 +190,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
                             }) {
                                 Icon(
                                     imageVector = if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search,
-                                    contentDescription = null
+                                    contentDescription = null,
+                                    tint = iconTint
                                 )
                             }
 
@@ -204,16 +199,18 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 Icon(
                                     imageVector = Icons.Rounded.Translate,
                                     contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text(strings.languageLabel)
+                                Text(strings.languageLabel, color = MaterialTheme.colorScheme.primary)
                             }
 
                             IconButton(onClick = { viewModel.toggleTheme() }) {
                                 Icon(
                                     imageVector = if (state.isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                    contentDescription = null
+                                    contentDescription = null,
+                                    tint = iconTint
                                 )
                             }
 
@@ -221,7 +218,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 IconButton(onClick = { showSortMenu = true }) {
                                     Icon(
                                         imageVector = Icons.Rounded.SwapVert,
-                                        contentDescription = strings.sortBy
+                                        contentDescription = strings.sortBy,
+                                        tint = iconTint
                                     )
                                 }
                                 DropdownMenu(
@@ -265,7 +263,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                     IconButton(onClick = { showMoreMenu = true }) {
                                         Icon(
                                             imageVector = Icons.Rounded.MoreVert,
-                                            contentDescription = null
+                                            contentDescription = null,
+                                            tint = iconTint
                                         )
                                     }
                                     DropdownMenu(
@@ -371,7 +370,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.shadow(20.dp, CircleShape)
+                    modifier = Modifier.shadow(12.dp, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
@@ -400,9 +399,15 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 .padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Floating3DCrystalBadge(
-                                darkTheme = state.isDarkTheme,
-                                modifier = Modifier.size(64.dp)
+                            Icon(
+                                imageVector = if (state.selectedListId == STARRED_LIST_ID) {
+                                    Icons.Rounded.Star
+                                } else {
+                                    Icons.Rounded.CheckCircleOutline
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(52.dp)
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(
@@ -411,7 +416,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 } else {
                                     strings.noTasksTitle
                                 },
-                                style = MaterialTheme.typography.titleMedium
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
@@ -434,7 +440,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                 ) {
                     if (state.totalParentTasks > 0) {
                         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                            Progress3DBanner(
+                            ProgressBanner(
                                 completed = state.completedParentTasks,
                                 total = state.totalParentTasks,
                                 darkTheme = state.isDarkTheme
@@ -470,7 +476,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                 ) {
                     if (state.totalParentTasks > 0) {
                         item(key = "progress_banner") {
-                            Progress3DBanner(
+                            ProgressBanner(
                                 completed = state.completedParentTasks,
                                 total = state.totalParentTasks,
                                 darkTheme = state.isDarkTheme
@@ -509,7 +515,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(RoundedCornerShape(20.dp))
                                         .background(bgColor)
                                         .padding(horizontal = 24.dp),
                                     contentAlignment = if (isCompleteSwipe) Alignment.CenterStart else Alignment.CenterEnd
@@ -524,7 +530,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                 }
                             }
                         ) {
-                            Task3DItemCard(
+                            TaskListCard(
                                 bundle = bundle,
                                 darkTheme = state.isDarkTheme,
                                 onToggleTask = { viewModel.toggleTaskCompleted(bundle.task) },
@@ -623,7 +629,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                 showCreateSheet = false
                 editingTaskId = null
             },
-            onSaveNew = { title, notes, due, hasTime, starred, priority, reminderMode, repeatRule, listId ->
+            onSaveNew = { title, notes, due, hasTime, starred, priority, reminderMode, repeatRule, alarmSoundUri, listId ->
                 viewModel.addTask(
                     title = title,
                     notes = notes,
@@ -633,6 +639,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     priority = priority,
                     reminderMode = reminderMode,
                     repeatRule = repeatRule,
+                    alarmSoundUri = alarmSoundUri,
                     targetListId = listId
                 )
             },
@@ -676,7 +683,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
 }
 
 @Composable
-private fun Progress3DBanner(
+private fun ProgressBanner(
     completed: Int,
     total: Int,
     darkTheme: Boolean
@@ -695,47 +702,39 @@ private fun Progress3DBanner(
         isHighlighted = percent == 100,
         onClick = {}
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Floating3DCrystalBadge(
-                darkTheme = darkTheme,
-                modifier = Modifier.size(34.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = strings.progressLabel(completed, total),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "$percent%",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                LinearProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(50)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
-                    strokeCap = StrokeCap.Round
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.progressLabel(completed, total),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "$percent%",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
+            Spacer(modifier = Modifier.height(7.dp))
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                strokeCap = StrokeCap.Round
+            )
         }
     }
 }
@@ -746,42 +745,25 @@ private fun ListTabChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val bgBrush = if (selected) {
-        Brush.horizontalGradient(
-            colors = listOf(
-                MaterialTheme.colorScheme.primary,
-                MaterialTheme.colorScheme.secondary
-            )
-        )
-    } else {
-        Brush.horizontalGradient(
-            colors = listOf(
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.58f)
-            )
-        )
-    }
-
     Surface(
         shape = RoundedCornerShape(50),
-        color = Color.Transparent,
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(bgBrush)
             .clickable(onClick = onClick)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
         )
     }
 }
 
 @Composable
-private fun Task3DItemCard(
+private fun TaskListCard(
     bundle: TaskWithSubtasks,
     darkTheme: Boolean,
     onToggleTask: () -> Unit,
@@ -792,6 +774,8 @@ private fun Task3DItemCard(
     val strings = LocalStrings.current
     val task = bundle.task
     val isOverdue = task.dueDateMillis != null && task.dueDateMillis < System.currentTimeMillis()
+    val cardText = MaterialTheme.colorScheme.onSurface
+    val cardMuted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Glass3DCard(
         darkTheme = darkTheme,
@@ -828,6 +812,7 @@ private fun Task3DItemCard(
                         Text(
                             text = task.title,
                             style = MaterialTheme.typography.bodyLarge,
+                            color = cardText,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -837,7 +822,7 @@ private fun Task3DItemCard(
                         Text(
                             text = task.notes,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = cardMuted,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -887,7 +872,7 @@ private fun Task3DItemCard(
                             if (task.reminderMode > 0) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
@@ -896,14 +881,14 @@ private fun Task3DItemCard(
                                         Icon(
                                             imageVector = if (task.reminderMode == 2) Icons.Rounded.Alarm else Icons.Rounded.NotificationsActive,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
                                             text = if (task.reminderMode == 2) strings.alarmBadge else strings.notifBadge,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.secondary
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
@@ -923,7 +908,7 @@ private fun Task3DItemCard(
                     Icon(
                         imageVector = if (task.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         contentDescription = null,
-                        tint = if (task.isStarred) StarGold else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (task.isStarred) StarGold else cardMuted
                     )
                 }
             }
@@ -947,11 +932,7 @@ private fun Task3DItemCard(
                             text = sub.title,
                             style = MaterialTheme.typography.bodyMedium,
                             textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                            color = if (sub.isCompleted) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
+                            color = if (sub.isCompleted) cardMuted else cardText
                         )
                     }
                 }

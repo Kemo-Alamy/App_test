@@ -1,6 +1,7 @@
 package com.tasks3d.app.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,10 +23,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Repeat
@@ -91,6 +94,7 @@ fun TaskDetailSheet(
         priority: Int,
         reminderMode: Int,
         repeatRule: Int,
+        alarmSoundUri: String,
         listId: Long
     ) -> Unit,
     onUpdateExisting: (TaskEntity) -> Unit,
@@ -115,6 +119,7 @@ fun TaskDetailSheet(
     var priority by remember(existing?.id) { mutableIntStateOf(existing?.priority ?: 0) }
     var reminderMode by remember(existing?.id) { mutableIntStateOf(existing?.reminderMode ?: 0) }
     var repeatRule by remember(existing?.id) { mutableIntStateOf(existing?.repeatRule ?: 0) }
+    var alarmSoundUri by remember(existing?.id) { mutableStateOf(existing?.alarmSoundUri ?: "default_alarm") }
     var selectedListId by remember(existing?.id) {
         mutableStateOf(
             existing?.listId ?: lists.firstOrNull { it.id == currentListId }?.id
@@ -130,6 +135,20 @@ fun TaskDetailSheet(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
+
+    val audioPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            alarmSoundUri = uri.toString()
+        }
+    }
 
     fun ensureNotificationPermissionAndSet(mode: Int) {
         if (mode > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -353,6 +372,49 @@ fun TaskDetailSheet(
                 )
             }
 
+            if (reminderMode == 2) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    FilterChip(
+                        selected = alarmSoundUri == "default_alarm" || alarmSoundUri.isEmpty(),
+                        onClick = { alarmSoundUri = "default_alarm" },
+                        label = { Text(strings.soundDefaultAlarm) }
+                    )
+                    FilterChip(
+                        selected = alarmSoundUri == "ringtone",
+                        onClick = { alarmSoundUri = "ringtone" },
+                        label = { Text(strings.soundRingtone) }
+                    )
+                    FilterChip(
+                        selected = alarmSoundUri == "notification",
+                        onClick = { alarmSoundUri = "notification" },
+                        label = { Text(strings.soundNotification) }
+                    )
+                    val isCustom = alarmSoundUri.startsWith("content://")
+                    AssistChip(
+                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = {
+                            Text(if (isCustom) strings.soundCustomSelected else strings.soundPickFromPhone)
+                        }
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
@@ -512,6 +574,7 @@ fun TaskDetailSheet(
                                     priority = priority,
                                     reminderMode = reminderMode,
                                     repeatRule = repeatRule,
+                                    alarmSoundUri = alarmSoundUri,
                                     listId = selectedListId
                                 )
                             )
@@ -525,6 +588,7 @@ fun TaskDetailSheet(
                                 priority,
                                 reminderMode,
                                 repeatRule,
+                                alarmSoundUri,
                                 selectedListId
                             )
                         }

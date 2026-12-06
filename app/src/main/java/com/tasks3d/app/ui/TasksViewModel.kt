@@ -245,6 +245,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         priority: Int = 0,
         reminderMode: Int = 0,
         repeatRule: Int = 0,
+        alarmSoundUri: String = "",
         targetListId: Long? = null,
         parentTaskId: Long? = null
     ) {
@@ -267,6 +268,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
                 priority = priority,
                 reminderMode = reminderMode,
                 repeatRule = repeatRule,
+                alarmSoundUri = alarmSoundUri,
                 parentTaskId = parentTaskId
             )
         }
