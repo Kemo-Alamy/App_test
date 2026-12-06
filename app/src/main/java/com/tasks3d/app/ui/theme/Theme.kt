@@ -10,19 +10,19 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val CosmicBgDark = Color(0xFF070B19)
-val CosmicSurfaceDark = Color(0xFF111830)
+val CosmicBgDark = Color(0xFF050814)
+val CosmicSurfaceDark = Color(0xFF0F1730)
 val ElectricCyan = Color(0xFF38BDF8)
-val NeonViolet = Color(0xFF8B5CF6)
+val NeonViolet = Color(0xFFA855F7)
 val StarGold = Color(0xFFFBBF24)
 val OverdueRose = Color(0xFFFB7185)
 val PriorityAmber = Color(0xFFF59E0B)
 val PriorityCrimson = Color(0xFFEF4444)
 
-val PearlBgLight = Color(0xFFF1F5FD)
+val PearlBgLight = Color(0xFFEEF3FC)
 val PearlSurfaceLight = Color(0xFFFFFFFF)
 val DeepCobalt = Color(0xFF2563EB)
-val IndigoAccent = Color(0xFF6366F1)
+val IndigoAccent = Color(0xFF7C3AED)
 
 private val DarkColors = darkColorScheme(
     primary = ElectricCyan,
@@ -30,10 +30,10 @@ private val DarkColors = darkColorScheme(
     secondary = NeonViolet,
     onSecondary = Color.White,
     background = CosmicBgDark,
-    onBackground = Color(0xFFF1F5F9),
+    onBackground = Color(0xFFF8FAFC),
     surface = CosmicSurfaceDark,
-    onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Color(0xFF1B2547),
+    onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1A2547),
     onSurfaceVariant = Color(0xFF94A3B8),
     error = OverdueRose,
     outline = Color(0xFF334155)
@@ -56,8 +56,8 @@ private val LightColors = lightColorScheme(
 
 private val AppTypography = Typography(
     headlineSmall = TextStyle(
-        fontSize = 24.sp,
-        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-0.3).sp
     ),
     titleMedium = TextStyle(
