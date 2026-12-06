@@ -10,55 +10,57 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val CosmicBgDark = Color(0xFF050814)
-val CosmicSurfaceDark = Color(0xFF0F1730)
-val ElectricCyan = Color(0xFF38BDF8)
-val NeonViolet = Color(0xFFA855F7)
-val StarGold = Color(0xFFFBBF24)
-val OverdueRose = Color(0xFFFB7185)
+// Dark Mode: Matte Black & Slate Gray
+val CharcoalBgDark = Color(0xFF121316)
+val SlateSurfaceDark = Color(0xFF1E2026)
+val SlateAccentDark = Color(0xFFD4A373)
+val SlateSecondaryDark = Color(0xFF8E95A5)
+
+// Light Mode: Calm Café & Warm Cream
+val CafeBgLight = Color(0xFFF5EFE6)
+val CafeSurfaceLight = Color(0xFFFFFDF9)
+val CafeMocha = Color(0xFF8B5E3C)
+val CafeLatte = Color(0xFFB08968)
+
+val StarGold = Color(0xFFEAB308)
 val PriorityAmber = Color(0xFFF59E0B)
 val PriorityCrimson = Color(0xFFEF4444)
 
-val PearlBgLight = Color(0xFFEEF3FC)
-val PearlSurfaceLight = Color(0xFFFFFFFF)
-val DeepCobalt = Color(0xFF2563EB)
-val IndigoAccent = Color(0xFF7C3AED)
-
 private val DarkColors = darkColorScheme(
-    primary = ElectricCyan,
-    onPrimary = Color(0xFF041322),
-    secondary = NeonViolet,
-    onSecondary = Color.White,
-    background = CosmicBgDark,
-    onBackground = Color(0xFFF8FAFC),
-    surface = CosmicSurfaceDark,
-    onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF1A2547),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    error = OverdueRose,
-    outline = Color(0xFF334155)
+    primary = SlateAccentDark,
+    onPrimary = Color(0xFF161310),
+    secondary = SlateSecondaryDark,
+    onSecondary = Color(0xFF121316),
+    background = CharcoalBgDark,
+    onBackground = Color(0xFFF3F4F6),
+    surface = SlateSurfaceDark,
+    onSurface = Color(0xFFF3F4F6),
+    surfaceVariant = Color(0xFF2A2D35),
+    onSurfaceVariant = Color(0xFFA1A8B8),
+    error = Color(0xFFF87171),
+    outline = Color(0xFF3A3F4B)
 )
 
 private val LightColors = lightColorScheme(
-    primary = DeepCobalt,
+    primary = CafeMocha,
     onPrimary = Color.White,
-    secondary = IndigoAccent,
+    secondary = CafeLatte,
     onSecondary = Color.White,
-    background = PearlBgLight,
-    onBackground = Color(0xFF0F172A),
-    surface = PearlSurfaceLight,
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE2E8F0),
-    onSurfaceVariant = Color(0xFF475569),
+    background = CafeBgLight,
+    onBackground = Color(0xFF2C221E),
+    surface = CafeSurfaceLight,
+    onSurface = Color(0xFF2C221E),
+    surfaceVariant = Color(0xFFEAE0D5),
+    onSurfaceVariant = Color(0xFF786B63),
     error = Color(0xFFDC2626),
-    outline = Color(0xFFCBD5E1)
+    outline = Color(0xFFD6C8B8)
 )
 
 private val AppTypography = Typography(
     headlineSmall = TextStyle(
         fontSize = 22.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-0.3).sp
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.2).sp
     ),
     titleMedium = TextStyle(
         fontSize = 16.sp,

@@ -50,6 +50,12 @@ data class AppStrings(
     val reminderOff: String,
     val reminderNotification: String,
     val reminderAlarm: String,
+    val alarmSoundLabel: String,
+    val soundDefaultAlarm: String,
+    val soundRingtone: String,
+    val soundNotification: String,
+    val soundPickFromPhone: String,
+    val soundCustomSelected: String,
     val repeatNone: String,
     val repeatDaily: String,
     val repeatWeekly: String,
@@ -57,11 +63,14 @@ data class AppStrings(
     val alarmBadge: String,
     val notifBadge: String,
     val tapToOpen: String,
-    val toggleViewMode: String
+    val toggleViewMode: String,
+    val stopAlarm: String,
+    val markComplete: String,
+    val alarmTitleHeader: String
 )
 
 val ArStrings = AppStrings(
-    appName = "مهامي 3D",
+    appName = "مهامي",
     defaultListName = "مهامي",
     newList = "+ قائمة جديدة",
     addTask = "إضافة مهمة",
@@ -71,7 +80,7 @@ val ArStrings = AppStrings(
     subtaskHint = "أدخل المهمة الفرعية",
     completedSection = { count -> "المكتملة ($count)" },
     noTasksTitle = "لا توجد مهام بعد",
-    noTasksSubtitle = "اضغط على + لإضافة أول مهمة بتصميم 3D",
+    noTasksSubtitle = "اضغط على + لإضافة أول مهمة",
     noStarredTitle = "لا توجد مهام مميزة بنجمة",
     noStarredSubtitle = "ميّز المهام المهمة بنجمة لتظهر هنا بسرعة",
     save = "حفظ",
@@ -108,6 +117,12 @@ val ArStrings = AppStrings(
     reminderOff = "بدون",
     reminderNotification = "إشعار",
     reminderAlarm = "منبه",
+    alarmSoundLabel = "نغمة المنبه",
+    soundDefaultAlarm = "منبه افتراضي",
+    soundRingtone = "نغمة رنين",
+    soundNotification = "نغمة تنبيه",
+    soundPickFromPhone = "اختر صوت من الهاتف",
+    soundCustomSelected = "ملف صوتي مخصص",
     repeatNone = "بدون تكرار",
     repeatDaily = "يومياً",
     repeatWeekly = "أسبوعياً",
@@ -115,11 +130,14 @@ val ArStrings = AppStrings(
     alarmBadge = "منبه",
     notifBadge = "إشعار",
     tapToOpen = "اضغط لفتح التفاصيل",
-    toggleViewMode = "تبديل عرض القوس 3D / القائمة"
+    toggleViewMode = "تبديل عرض البطاقات / القائمة",
+    stopAlarm = "إيقاف المنبه",
+    markComplete = "تمت المهمة",
+    alarmTitleHeader = "تذكير منبه المهمة"
 )
 
 val EnStrings = AppStrings(
-    appName = "Tasks 3D",
+    appName = "My Tasks",
     defaultListName = "My Tasks",
     newList = "+ New list",
     addTask = "Add a task",
@@ -129,7 +147,7 @@ val EnStrings = AppStrings(
     subtaskHint = "Enter subtask",
     completedSection = { count -> "Completed ($count)" },
     noTasksTitle = "No tasks yet",
-    noTasksSubtitle = "Tap + to add your first task with 3D motion",
+    noTasksSubtitle = "Tap + to add your first task",
     noStarredTitle = "No starred tasks",
     noStarredSubtitle = "Mark important tasks with a star to see them here",
     save = "Save",
@@ -166,6 +184,12 @@ val EnStrings = AppStrings(
     reminderOff = "Off",
     reminderNotification = "Notification",
     reminderAlarm = "Alarm",
+    alarmSoundLabel = "Alarm Sound",
+    soundDefaultAlarm = "Default Alarm",
+    soundRingtone = "Ringtone",
+    soundNotification = "Chime",
+    soundPickFromPhone = "Pick Audio from Phone",
+    soundCustomSelected = "Custom Audio File",
     repeatNone = "No repeat",
     repeatDaily = "Daily",
     repeatWeekly = "Weekly",
@@ -173,7 +197,10 @@ val EnStrings = AppStrings(
     alarmBadge = "Alarm",
     notifBadge = "Reminder",
     tapToOpen = "Tap card to open",
-    toggleViewMode = "Switch 3D Shelf / List"
+    toggleViewMode = "Switch Card Shelf / List",
+    stopAlarm = "Stop Alarm",
+    markComplete = "Mark Complete",
+    alarmTitleHeader = "Task Alarm"
 )
 
 val LocalStrings = staticCompositionLocalOf { ArStrings }
