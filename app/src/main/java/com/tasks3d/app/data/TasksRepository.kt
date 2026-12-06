@@ -1,7 +1,9 @@
 package com.tasks3d.app.data
 
 import android.content.Context
+import com.tasks3d.app.alarm.TaskReminderScheduler
 import kotlinx.coroutines.flow.Flow
+import java.util.Calendar
 
 enum class SortOption {
     MY_ORDER,
@@ -18,6 +20,7 @@ enum class AppLanguage(val code: String) {
 class TasksRepository(context: Context) {
     private val dao = TasksDatabase.getInstance(context).taskDao()
     private val prefs = context.getSharedPreferences("tasks_3d_prefs", Context.MODE_PRIVATE)
+    private val scheduler = TaskReminderScheduler(context.applicationContext)
 
     fun observeLists(): Flow<List<TaskListEntity>> = dao.observeAllLists()
 
@@ -66,24 +69,30 @@ class TasksRepository(context: Context) {
         hasTime: Boolean = false,
         isStarred: Boolean = false,
         priority: Int = 0,
+        reminderMode: Int = 0,
+        repeatRule: Int = 0,
         parentTaskId: Long? = null
     ): Long {
-        return dao.insertTask(
-            TaskEntity(
-                listId = listId,
-                parentTaskId = parentTaskId,
-                title = title.trim(),
-                notes = notes.trim(),
-                dueDateMillis = dueDateMillis,
-                hasTime = hasTime,
-                isStarred = isStarred,
-                priority = priority
-            )
+        val entity = TaskEntity(
+            listId = listId,
+            parentTaskId = parentTaskId,
+            title = title.trim(),
+            notes = notes.trim(),
+            dueDateMillis = dueDateMillis,
+            hasTime = hasTime,
+            isStarred = isStarred,
+            priority = priority,
+            reminderMode = reminderMode,
+            repeatRule = repeatRule
         )
+        val id = dao.insertTask(entity)
+        scheduler.schedule(entity.copy(id = id))
+        return id
     }
 
     suspend fun updateTask(task: TaskEntity) {
         dao.updateTask(task)
+        scheduler.schedule(task)
     }
 
     suspend fun toggleTaskCompleted(task: TaskEntity): TaskEntity {
@@ -93,7 +102,34 @@ class TasksRepository(context: Context) {
             completedAt = if (nowCompleted) System.currentTimeMillis() else null
         )
         dao.updateTask(updated)
+        if (nowCompleted) {
+            scheduler.cancel(updated.id)
+            if (updated.repeatRule > 0 && updated.parentTaskId == null) {
+                val nextDue = computeNextOccurrence(updated.dueDateMillis ?: System.currentTimeMillis(), updated.repeatRule)
+                val nextTask = updated.copy(
+                    id = 0,
+                    isCompleted = false,
+                    completedAt = null,
+                    dueDateMillis = nextDue,
+                    createdAt = System.currentTimeMillis()
+                )
+                val newId = dao.insertTask(nextTask)
+                scheduler.schedule(nextTask.copy(id = newId))
+            }
+        } else {
+            scheduler.schedule(updated)
+        }
         return updated
+    }
+
+    private fun computeNextOccurrence(baseMillis: Long, repeatRule: Int): Long {
+        val cal = Calendar.getInstance().apply { timeInMillis = baseMillis }
+        when (repeatRule) {
+            1 -> cal.add(Calendar.DAY_OF_YEAR, 1)
+            2 -> cal.add(Calendar.WEEK_OF_YEAR, 1)
+            3 -> cal.add(Calendar.MONTH, 1)
+        }
+        return cal.timeInMillis
     }
 
     suspend fun toggleTaskStarred(task: TaskEntity) {
@@ -102,13 +138,17 @@ class TasksRepository(context: Context) {
 
     suspend fun deleteTaskWithSubtasks(task: TaskEntity): List<TaskEntity> {
         val subtasks = dao.getSubtasksOnce(task.id)
+        scheduler.cancel(task.id)
         dao.deleteSubtasksOf(task.id)
         dao.deleteTask(task)
         return listOf(task) + subtasks
     }
 
     suspend fun restoreTasks(tasks: List<TaskEntity>) {
-        tasks.forEach { dao.insertTask(it) }
+        tasks.forEach {
+            val id = dao.insertTask(it)
+            scheduler.schedule(it.copy(id = id))
+        }
     }
 
     suspend fun deleteCompletedInList(listId: Long) {

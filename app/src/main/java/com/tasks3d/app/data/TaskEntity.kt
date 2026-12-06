@@ -30,6 +30,8 @@ data class TaskEntity(
     val completedAt: Long? = null,
     val isStarred: Boolean = false,
     val priority: Int = 0,
+    val reminderMode: Int = 0,
+    val repeatRule: Int = 0,
     val sortOrder: Int = 0,
     val createdAt: Long = System.currentTimeMillis()
 )
