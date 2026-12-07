@@ -69,8 +69,10 @@ object GeminiAssistantClient {
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
 
             if (conn.responseCode !in 200..299) return null
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
+            val rawBody = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+            val cleaned = rawBody.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val json = JSONObject(cleaned)
+            if (json.length() == 0) return null
 
             val iso = if (json.isNull("dueDateIso")) null else json.optString("dueDateIso", "")
             val parsedMillis = iso?.takeIf { it.isNotBlank() }?.let {
@@ -107,10 +109,10 @@ object GeminiAssistantClient {
         }
 
         var hasTime = false
-        val hourMatch = Regex("\\d").find(text)
+        val hourMatch = Regex("(\\d{1,2})(?::(\\d{2}))?").find(text)
         if (hourMatch != null && ("الساعة" in text || "ساعة" in text || "pm" in lower || "am" in lower || "مساء" in text || "صباح" in text || ":" in hourMatch.value)) {
-            var h = hourMatch.groupValues[1].toIntOrNull() ?: 9
-            val m = hourMatch.groupValues[2].toIntOrNull() ?: 0
+            var h = hourMatch.groupValues.getOrNull(1)?.toIntOrNull() ?: 9
+            val m = hourMatch.groupValues.getOrNull(2)?.toIntOrNull() ?: 0
             if (("مساء" in text || "م" in text || "pm" in lower) && h < 12) h += 12
             if (("صباح" in text || "ص" in text || "am" in lower) && h == 12) h = 0
             cal.set(Calendar.HOUR_OF_DAY, h.coerceIn(0, 23))
@@ -127,6 +129,7 @@ object GeminiAssistantClient {
         val reminder = when {
             "منبه" in text || "alarm" in lower -> 2
             "اشعار" in text || "إشعار" in text || "notify" in lower || "reminder" in lower -> 1
+            hasDate || hasTime -> 1
             else -> 0
         }
 
