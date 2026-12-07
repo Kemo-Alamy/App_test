@@ -8,7 +8,6 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -37,12 +36,17 @@ object GeminiAssistantClient {
             return@withContext GeminiParsedResult("clarify", reply = HumorEngine.clarifyJoke(userName, language))
         }
 
-        if (proxyUrl.isNotBlank() && proxyUrl.startsWith("http")) {
-            val remote = callProxy(trimmed, proxyUrl, userName, language)
-            if (remote != null) return@withContext remote
+        val cleanUrl = proxyUrl.trim()
+        if (cleanUrl.isBlank() || !cleanUrl.startsWith("http")) {
+            val msg = if (language == AppLanguage.ARABIC) {
+                "⚠️ رابط وسيط Gemini (GEMINI_PROXY_URL) غير مضاف في البناء الحالي. ضيفه في GitHub Secrets وأعد البناء."
+            } else {
+                "⚠️ GEMINI_PROXY_URL is missing in this build. Add it to GitHub Secrets and rebuild."
+            }
+            return@withContext GeminiParsedResult("chat", reply = msg)
         }
 
-        return@withContext localSmartParse(trimmed, userName, language)
+        return@withContext callProxy(trimmed, cleanUrl, userName, language)
     }
 
     private fun callProxy(
@@ -50,15 +54,15 @@ object GeminiAssistantClient {
         proxyUrl: String,
         userName: String,
         language: AppLanguage
-    ): GeminiParsedResult? {
-        return runCatching {
+    ): GeminiParsedResult {
+        return try {
             val nowStr = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).format(Date())
             val conn = (URL(proxyUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 doOutput = true
-                connectTimeout = 8000
-                readTimeout = 12000
+                connectTimeout = 10000
+                readTimeout = 20000
             }
             val payload = JSONObject().apply {
                 put("text", text)
@@ -68,104 +72,54 @@ object GeminiAssistantClient {
             }
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
 
-            if (conn.responseCode !in 200..299) return null
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val errBody = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull().orEmpty().take(180)
+                val msg = if (language == AppLanguage.ARABIC) {
+                    "⚠️ خطأ من الوسيط (HTTP $code): $errBody"
+                } else {
+                    "⚠️ Proxy error (HTTP $code): $errBody"
+                }
+                return GeminiParsedResult("chat", reply = msg)
+            }
+
             val rawBody = conn.inputStream.bufferedReader().use { it.readText() }.trim()
             val cleaned = rawBody.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val json = JSONObject(cleaned)
-            if (json.length() == 0) return null
+
+            if (json.length() == 0 || json.has("error")) {
+                val errDetail = json.optString("error", "Empty response")
+                val msg = if (language == AppLanguage.ARABIC) {
+                    "⚠️ الوسيط رد ببيانات فارغة أو خطأ من Gemini ($errDetail). راجع GEMINI_API_KEY في Cloudflare."
+                } else {
+                    "⚠️ Proxy returned empty/error response ($errDetail). Check GEMINI_API_KEY in Cloudflare."
+                }
+                return GeminiParsedResult("chat", reply = msg)
+            }
 
             val iso = if (json.isNull("dueDateIso")) null else json.optString("dueDateIso", "")
-            val parsedMillis = iso?.takeIf { it.isNotBlank() }?.let {
+            val parsedMillis = iso?.takeIf { it.isNotBlank() && it != "null" }?.let {
                 runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).parse(it)?.time }.getOrNull()
             }
 
             GeminiParsedResult(
                 action = json.optString("action", "create_task"),
-                title = json.optString("title", ""),
-                notes = json.optString("notes", ""),
+                title = json.optString("title", "").trim(),
+                notes = json.optString("notes", "").trim(),
                 dueDateMillis = parsedMillis,
                 hasTime = json.optBoolean("hasTime", parsedMillis != null),
                 reminderMode = json.optInt("reminderMode", 0),
                 priority = json.optInt("priority", 0),
                 repeatRule = json.optInt("repeatRule", 0),
-                reply = json.optString("reply", "")
+                reply = json.optString("reply", "").trim()
             )
-        }.getOrNull()
-    }
-
-    private fun normalizeDigits(input: String): String {
-        val ar = "٠١٢٣٤٥٦٧٨٩"
-        val sb = StringBuilder(input.length)
-        for (ch in input) {
-            val idx = ar.indexOf(ch)
-            sb.append(if (idx >= 0) ('0' + idx) else ch)
+        } catch (e: Exception) {
+            val msg = if (language == AppLanguage.ARABIC) {
+                "⚠️ تعذر الاتصال بالوسيط (${e.javaClass.simpleName}): ${e.localizedMessage ?: "تأكد من الإنترنت"}"
+            } else {
+                "⚠️ Failed to reach AI proxy (${e.javaClass.simpleName}): ${e.localizedMessage ?: "Check internet"}"
+            }
+            GeminiParsedResult("chat", reply = msg)
         }
-        return sb.toString()
-    }
-
-    private fun localSmartParse(rawText: String, userName: String, lang: AppLanguage): GeminiParsedResult {
-        val text = normalizeDigits(rawText)
-        val lower = text.lowercase()
-        if (text.length < 3 || lower in listOf("مرحبا", "اهلا", "hello", "hi", "ازيك", "عامل ايه")) {
-            return GeminiParsedResult("clarify", reply = HumorEngine.greeting(userName, lang))
-        }
-
-        val cal = Calendar.getInstance()
-        var hasDate = false
-        if ("بكرة" in text || "بكرا" in text || "غدا" in text || "غداً" in text || "tomorrow" in lower) {
-            cal.add(Calendar.DAY_OF_YEAR, 1)
-            hasDate = true
-        } else if ("اليوم" in text || "النهارده" in text || "today" in lower) {
-            hasDate = true
-        }
-
-        var hasTime = false
-        val hourMatch = Regex("(\\d{1,2})(?::(\\d{2}))?").find(text)
-        if (hourMatch != null && ("الساعة" in text || "ساعة" in text || "pm" in lower || "am" in lower || "مساء" in text || "صباح" in text || ":" in hourMatch.value)) {
-            var h = hourMatch.groupValues.getOrNull(1)?.toIntOrNull() ?: 9
-            val m = hourMatch.groupValues.getOrNull(2)?.toIntOrNull() ?: 0
-            if (("مساء" in text || "م" in text || "pm" in lower) && h < 12) h += 12
-            if (("صباح" in text || "ص" in text || "am" in lower) && h == 12) h = 0
-            cal.set(Calendar.HOUR_OF_DAY, h.coerceIn(0, 23))
-            cal.set(Calendar.MINUTE, m.coerceIn(0, 59))
-            cal.set(Calendar.SECOND, 0)
-            hasTime = true
-            hasDate = true
-        } else if (hasDate) {
-            cal.set(Calendar.HOUR_OF_DAY, 9)
-            cal.set(Calendar.MINUTE, 0)
-            cal.set(Calendar.SECOND, 0)
-        }
-
-        val reminder = when {
-            "منبه" in text || "alarm" in lower -> 2
-            "اشعار" in text || "إشعار" in text || "notify" in lower || "reminder" in lower -> 1
-            hasDate || hasTime -> 1
-            else -> 0
-        }
-
-        val repeat = when {
-            "يوميا" in text || "يومياً" in text || "كل يوم" in text || "daily" in lower -> 1
-            "اسبوعيا" in text || "أسبوعياً" in text || "كل اسبوع" in text || "weekly" in lower -> 2
-            "شهريا" in text || "شهرياً" in text || "monthly" in lower -> 3
-            else -> 0
-        }
-
-        val cleanTitle = text
-            .replace(Regex("عايز أضيف|عايز اضيف|عاوز أضيف|عاوز اضيف|ضيفلي|ضيف لي|أضف لي|اضف لي|حددلي مهمة|حددلي مهمه|حدد لي مهمة|اضف مهمة|أضف مهمة|اعمل مهمة|اعملي مهمة|فكرني ب|فكرني|ذكرني ب|ذكرني|ممكن تضيف|مهمة اسمها|اسمها|تفاصيلها|مع منبه|بمنبه|بإشعار|باشعار|بكرة|بكرا|غداً|غدا|اليوم|النهارده|النهاردة|صباحاً|صباحا|مساءً|مساءا|يومياً|يوميا|أسبوعياً|اسبوعيا|شهرياً|شهريا|remind me to|remind me|add task"), " ")
-            .replace(Regex("(?:الساعة|ساعة|at)?\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|ص|م)?"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .ifBlank { text }
-
-        return GeminiParsedResult(
-            action = "create_task",
-            title = cleanTitle,
-            dueDateMillis = if (hasDate) cal.timeInMillis else null,
-            hasTime = hasTime,
-            reminderMode = reminder,
-            repeatRule = repeat,
-            reply = HumorEngine.taskCreatedJoke(cleanTitle, userName, lang)
-        )
     }
 }
