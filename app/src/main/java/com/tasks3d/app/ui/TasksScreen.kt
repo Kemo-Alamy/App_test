@@ -1,88 +1,30 @@
 package com.tasks3d.app.ui
 
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.ViewCarousel
-import androidx.compose.material.icons.rounded.ViewList
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,11 +32,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tasks3d.app.data.AppLanguage
 import com.tasks3d.app.data.SortOption
 import com.tasks3d.app.data.TaskEntity
 import com.tasks3d.app.data.TaskListEntity
@@ -106,6 +51,7 @@ import com.tasks3d.app.ui.theme.LocalStrings
 import com.tasks3d.app.ui.theme.PriorityAmber
 import com.tasks3d.app.ui.theme.PriorityCrimson
 import com.tasks3d.app.ui.theme.StarGold
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,8 +60,11 @@ fun TasksScreen(viewModel: TasksViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     val strings = LocalStrings.current
+    val context = LocalContext.current
 
+    var currentPage by remember { mutableStateOf("home") } // "home", "settings", "auth"
     var showCreateSheet by remember { mutableStateOf(false) }
+    var showJimmySheet by remember { mutableStateOf(false) }
     var editingTaskId by remember { mutableStateOf<Long?>(null) }
     var showNewListDialog by remember { mutableStateOf(false) }
     var renamingList by remember { mutableStateOf<TaskListEntity?>(null) }
@@ -123,48 +72,51 @@ fun TasksScreen(viewModel: TasksViewModel) {
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     var isCurvedShelfMode by remember { mutableStateOf(true) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
+    var isListReorderMode by remember { mutableStateOf(false) }
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
+    var showCompletedSheet by remember { mutableStateOf(false) }
+    var showFocusTimer by remember { mutableStateOf(false) }
+    var showTemplatesDialog by remember { mutableStateOf(false) }
+    var showTrashDialog by remember { mutableStateOf(false) }
+    var unlockedListIds by remember { mutableStateOf(setOf<Long>()) }
+
+    if (currentPage == "settings") {
+        SettingsScreen(viewModel = viewModel, state = state, onOpenAuth = { currentPage = "auth" }, onBack = { currentPage = "home" })
+        return
+    }
+    if (currentPage == "auth") {
+        AuthScreen(viewModel = viewModel, darkTheme = state.isDarkTheme, onBack = { currentPage = "settings" })
+        return
+    }
+
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) viewModel.addTask(title = spoken)
+        }
+    }
+
+    val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) unlockedListIds = unlockedListIds + state.selectedListId
+    }
 
     LaunchedEffect(strings) {
         viewModel.snackbarEvents.collect { event ->
             when (event) {
                 is SnackbarEvent.TaskCompleted -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = strings.taskCompletedMsg,
-                        actionLabel = strings.undo,
-                        duration = SnackbarDuration.Short
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.undoCompletion(event.task)
-                    }
+                    val result = snackbarHostState.showSnackbar(strings.taskCompletedMsg, strings.undo, duration = SnackbarDuration.Short)
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoCompletion(event.task)
                 }
-                is SnackbarEvent.TaskDeleted -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = strings.taskDeletedMsg,
-                        actionLabel = strings.undo,
-                        duration = SnackbarDuration.Short
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.undoDeletion(event.deletedBundle)
-                    }
-                }
-                is SnackbarEvent.OverdueAlert -> {
-                    snackbarHostState.showSnackbar(
-                        message = strings.overdueAlertMsg(event.taskNames),
-                        duration = SnackbarDuration.Long
-                    )
-                }
+                is SnackbarEvent.TaskDeleted -> snackbarHostState.showSnackbar(strings.taskDeletedMsg, duration = SnackbarDuration.Short)
+                is SnackbarEvent.OverdueAlert -> snackbarHostState.showSnackbar(event.message, duration = SnackbarDuration.Long)
+                is SnackbarEvent.InfoMessage -> snackbarHostState.showSnackbar(event.message, duration = SnackbarDuration.Short)
             }
         }
     }
 
-    val editingBundle = remember(editingTaskId, state.activeTasks) {
-        editingTaskId?.let { id ->
-            state.activeTasks.firstOrNull { it.task.id == id }
-        }
-    }
-
+    val editingBundle = remember(editingTaskId, state.activeTasks) { editingTaskId?.let { id -> state.activeTasks.firstOrNull { it.task.id == id } } }
+    val currentList = state.lists.firstOrNull { it.id == state.selectedListId }
+    val isCurrentListLocked = currentList?.isLocked == true && !unlockedListIds.contains(currentList.id)
     val iconTint = MaterialTheme.colorScheme.onBackground
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -175,194 +127,37 @@ fun TasksScreen(viewModel: TasksViewModel) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 Column(modifier = Modifier.statusBarsPadding()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = strings.appName,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = iconTint
-                        )
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(strings.appName, style = MaterialTheme.typography.headlineSmall, color = iconTint)
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { isCurvedShelfMode = !isCurvedShelfMode }) {
-                                Icon(
-                                    imageVector = if (isCurvedShelfMode) Icons.Rounded.ViewList else Icons.Rounded.ViewCarousel,
-                                    contentDescription = strings.toggleViewMode,
-                                    tint = iconTint
-                                )
-                            }
-
-                            IconButton(onClick = {
-                                showSearchBar = !showSearchBar
-                                if (!showSearchBar) viewModel.updateSearchQuery("")
-                            }) {
-                                Icon(
-                                    imageVector = if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = iconTint
-                                )
-                            }
-
-                            TextButton(onClick = { viewModel.toggleLanguage() }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Translate,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(strings.languageLabel, color = MaterialTheme.colorScheme.primary)
-                            }
-
-                            IconButton(onClick = { viewModel.toggleTheme() }) {
-                                Icon(
-                                    imageVector = if (state.isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                    contentDescription = null,
-                                    tint = iconTint
-                                )
-                            }
-
+                            IconButton(onClick = { isCurvedShelfMode = !isCurvedShelfMode; isListReorderMode = false }) { Icon(if (isCurvedShelfMode) Icons.Rounded.ViewList else Icons.Rounded.ViewCarousel, strings.toggleViewMode, tint = iconTint) }
+                            IconButton(onClick = { showFocusTimer = true }) { Icon(Icons.Rounded.Timer, strings.focusTimerTitle, tint = iconTint) }
+                            IconButton(onClick = { showSearchBar = !showSearchBar; if (!showSearchBar) viewModel.updateSearchQuery("") }) { Icon(if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search, null, tint = iconTint) }
+                            IconButton(onClick = { viewModel.toggleTheme() }) { Icon(if (state.isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, null, tint = iconTint) }
                             Box {
-                                IconButton(onClick = { showSortMenu = true }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.SwapVert,
-                                        contentDescription = strings.sortBy,
-                                        tint = iconTint
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = showSortMenu,
-                                    onDismissRequest = { showSortMenu = false }
-                                ) {
-                                    SortMenuItem(
-                                        text = strings.sortMyOrder,
-                                        selected = state.sortOption == SortOption.MY_ORDER,
-                                        onClick = {
-                                            viewModel.setSortOption(SortOption.MY_ORDER)
-                                            showSortMenu = false
-                                        }
-                                    )
-                                    SortMenuItem(
-                                        text = strings.sortDate,
-                                        selected = state.sortOption == SortOption.DUE_DATE,
-                                        onClick = {
-                                            viewModel.setSortOption(SortOption.DUE_DATE)
-                                            showSortMenu = false
-                                        }
-                                    )
-                                    SortMenuItem(
-                                        text = strings.sortStarred,
-                                        selected = state.sortOption == SortOption.STARRED_FIRST,
-                                        onClick = {
-                                            viewModel.setSortOption(SortOption.STARRED_FIRST)
-                                            showSortMenu = false
-                                        }
-                                    )
-                                    SortMenuItem(
-                                        text = strings.sortPriority,
-                                        selected = state.sortOption == SortOption.PRIORITY_HIGH,
-                                        onClick = {
-                                            viewModel.setSortOption(SortOption.PRIORITY_HIGH)
-                                            showSortMenu = false
-                                        }
-                                    )
+                                IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Rounded.SwapVert, strings.sortBy, tint = iconTint) }
+                                DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                                    SortMenuItem(strings.sortMyOrder, state.sortOption == SortOption.MY_ORDER) { viewModel.setSortOption(SortOption.MY_ORDER); showSortMenu = false }
+                                    SortMenuItem(strings.sortDate, state.sortOption == SortOption.DUE_DATE) { viewModel.setSortOption(SortOption.DUE_DATE); showSortMenu = false }
+                                    SortMenuItem(strings.sortStarred, state.sortOption == SortOption.STARRED_FIRST) { viewModel.setSortOption(SortOption.STARRED_FIRST); showSortMenu = false }
+                                    SortMenuItem(strings.sortPriority, state.sortOption == SortOption.PRIORITY_HIGH) { viewModel.setSortOption(SortOption.PRIORITY_HIGH); showSortMenu = false }
                                 }
                             }
-
-                            val currentList = state.lists.firstOrNull { it.id == state.selectedListId }
                             Box {
-                                IconButton(onClick = { showMoreMenu = true }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.MoreVert,
-                                        contentDescription = null,
-                                        tint = iconTint
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = showMoreMenu,
-                                    onDismissRequest = { showMoreMenu = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                                        text = { Text(strings.settingsTitle) },
-                                        onClick = {
-                                            showSettingsDialog = true
-                                            showMoreMenu = false
-                                        }
-                                    )
+                                IconButton(onClick = { showMoreMenu = true }) { Icon(Icons.Rounded.MoreVert, null, tint = iconTint) }
+                                DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Settings, null) }, text = { Text(strings.settingsTitle) }, onClick = { currentPage = "settings"; showMoreMenu = false })
+                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.PlaylistAddCheck, null) }, text = { Text(strings.templatesTitle) }, onClick = { showTemplatesDialog = true; showMoreMenu = false })
+                                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.RestoreFromTrash, null) }, text = { Text(strings.trashTitle) }, onClick = { showTrashDialog = true; showMoreMenu = false })
                                     if (currentList != null) {
-                                        DropdownMenuItem(
-                                            leadingIcon = { Icon(Icons.Rounded.DoneAll, contentDescription = null) },
-                                            text = { Text(strings.completeAllTasks) },
-                                            onClick = {
-                                                viewModel.completeAllInCurrentList()
-                                                showMoreMenu = false
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            leadingIcon = {
-                                                Icon(
-                                                    Icons.Rounded.DeleteOutline,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            },
-                                            text = {
-                                                Text(
-                                                    strings.deleteAllTasks,
-                                                    color = MaterialTheme.colorScheme.error
-                                                )
-                                            },
-                                            onClick = {
-                                                showDeleteAllConfirm = true
-                                                showMoreMenu = false
-                                            }
-                                        )
                                         HorizontalDivider()
-                                        DropdownMenuItem(
-                                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                                            text = { Text(strings.rename) },
-                                            onClick = {
-                                                renamingList = currentList
-                                                showMoreMenu = false
-                                            }
-                                        )
-                                        if (state.completedTasks.isNotEmpty()) {
-                                            DropdownMenuItem(
-                                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
-                                                text = { Text(strings.deleteCompleted) },
-                                                onClick = {
-                                                    viewModel.deleteAllCompletedInCurrentList()
-                                                    showMoreMenu = false
-                                                }
-                                            )
-                                        }
-                                        if (!currentList.isDefault) {
-                                            DropdownMenuItem(
-                                                leadingIcon = {
-                                                    Icon(
-                                                        Icons.Rounded.DeleteOutline,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.error
-                                                    )
-                                                },
-                                                text = {
-                                                    Text(
-                                                        strings.deleteList,
-                                                        color = MaterialTheme.colorScheme.error
-                                                    )
-                                                },
-                                                onClick = {
-                                                    viewModel.deleteList(currentList)
-                                                    showMoreMenu = false
-                                                }
-                                            )
-                                        }
+                                        DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.DoneAll, null) }, text = { Text(strings.completeAllTasks) }, onClick = { viewModel.completeAllInCurrentList(); showMoreMenu = false })
+                                        DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, text = { Text(strings.deleteAllTasks, color = MaterialTheme.colorScheme.error) }, onClick = { showDeleteAllConfirm = true; showMoreMenu = false })
+                                        DropdownMenuItem(leadingIcon = { Icon(if (currentList.isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock, null) }, text = { Text(if (currentList.isLocked) strings.unlockList else strings.lockList) }, onClick = { viewModel.toggleListLock(currentList); showMoreMenu = false })
+                                        DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Edit, null) }, text = { Text(strings.rename) }, onClick = { renamingList = currentList; showMoreMenu = false })
+                                        if (state.completedTasks.isNotEmpty()) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) }, text = { Text(strings.deleteCompleted) }, onClick = { viewModel.deleteAllCompletedInCurrentList(); showMoreMenu = false })
+                                        if (!currentList.isDefault) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, text = { Text(strings.deleteList, color = MaterialTheme.colorScheme.error) }, onClick = { viewModel.deleteList(currentList); showMoreMenu = false })
                                     }
                                 }
                             }
@@ -370,294 +165,104 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     }
 
                     AnimatedVisibility(visible = showSearchBar) {
-                        OutlinedTextField(
-                            value = state.searchQuery,
-                            onValueChange = { viewModel.updateSearchQuery(it) },
-                            placeholder = { Text(strings.searchHint) },
-                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                        )
+                        OutlinedTextField(value = state.searchQuery, onValueChange = { viewModel.updateSearchQuery(it) }, placeholder = { Text(strings.searchHint) }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ListTabChip(
-                            label = "★",
-                            selected = state.selectedListId == STARRED_LIST_ID,
-                            onClick = { viewModel.selectList(STARRED_LIST_ID) }
-                        )
-
-                        state.lists.forEach { list ->
-                            ListTabChip(
-                                label = list.name,
-                                selected = state.selectedListId == list.id,
-                                onClick = { viewModel.selectList(list.id) }
-                            )
-                        }
-
-                        ListTabChip(
-                            label = strings.newList,
-                            selected = false,
-                            onClick = { showNewListDialog = true }
-                        )
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ListTabChip("★", state.selectedListId == STARRED_LIST_ID) { viewModel.selectList(STARRED_LIST_ID) }
+                        state.lists.forEach { list -> ListTabChip(list.name, state.selectedListId == list.id) { viewModel.selectList(list.id) } }
+                        ListTabChip(strings.newList, false) { showNewListDialog = true }
                     }
-                }
-            },
-            floatingActionButton = {
-                FloatingActionButton(
-                    onClick = { showCreateSheet = true },
-                    shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.shadow(12.dp, CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = strings.addTask,
-                        modifier = Modifier.size(28.dp)
-                    )
                 }
             }
         ) { innerPadding ->
-            if (state.activeTasks.isEmpty() && state.completedTasks.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Glass3DCard(
-                        darkTheme = state.isDarkTheme,
-                        isHighlighted = true,
-                        onClick = { showCreateSheet = true }
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = if (state.selectedListId == STARRED_LIST_ID) {
-                                    Icons.Rounded.Star
-                                } else {
-                                    Icons.Rounded.CheckCircleOutline
-                                },
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(52.dp)
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = if (state.selectedListId == STARRED_LIST_ID) {
-                                    strings.noStarredTitle
-                                } else {
-                                    strings.noTasksTitle
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = if (state.selectedListId == STARRED_LIST_ID) {
-                                    strings.noStarredSubtitle
-                                } else {
-                                    strings.noTasksSubtitle
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            } else if (isCurvedShelfMode && state.activeTasks.isNotEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    if (state.totalParentTasks > 0) {
-                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                            ProgressBanner(
-                                completed = state.completedParentTasks,
-                                total = state.totalParentTasks,
-                                darkTheme = state.isDarkTheme
-                            )
-                        }
-                    }
-
-                    Curved3DTaskShelf(
-                        tasks = state.activeTasks,
-                        darkTheme = state.isDarkTheme,
-                        onToggleTask = { viewModel.toggleTaskCompleted(it) },
-                        onToggleStar = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            viewModel.toggleTaskStarred(it)
-                        },
-                        onToggleSubtask = { viewModel.toggleTaskCompleted(it) },
-                        onSwapOrder = { a, b -> viewModel.swapTaskOrder(a, b) },
-                        onOpenTask = { editingTaskId = it.task.id },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 10.dp,
-                        bottom = 96.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (state.totalParentTasks > 0) {
-                        item(key = "progress_banner") {
-                            ProgressBanner(
-                                completed = state.completedParentTasks,
-                                total = state.totalParentTasks,
-                                darkTheme = state.isDarkTheme
-                            )
-                        }
-                    }
-
-                    items(state.activeTasks, key = { it.task.id }) { bundle ->
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { value ->
-                                when (value) {
-                                    SwipeToDismissBoxValue.StartToEnd -> {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        viewModel.toggleTaskCompleted(bundle.task)
-                                        false
-                                    }
-                                    SwipeToDismissBoxValue.EndToStart -> {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        viewModel.deleteTask(bundle.task)
-                                        true
-                                    }
-                                    SwipeToDismissBoxValue.Settled -> false
-                                }
+            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                if (isCurrentListLocked) {
+                    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Glass3DCard(state.isDarkTheme, true, {}) {
+                            Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
+                                Spacer(Modifier.height(14.dp)); Text(strings.lockedListBanner, style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(14.dp))
+                                Button(onClick = {
+                                    @Suppress("DEPRECATION") val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                                    @Suppress("DEPRECATION") val authIntent = km.createConfirmDeviceCredentialIntent(currentList?.name, strings.lockedListBanner)
+                                    if (authIntent != null) unlockLauncher.launch(authIntent) else unlockedListIds = unlockedListIds + (currentList?.id ?: 0L)
+                                }) { Text(strings.unlockAction) }
                             }
-                        )
-
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            backgroundContent = {
-                                val isCompleteSwipe = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-                                val bgColor = when (dismissState.dismissDirection) {
-                                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
-                                    SwipeToDismissBoxValue.Settled -> Color.Transparent
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(bgColor)
-                                        .padding(horizontal = 24.dp),
-                                    contentAlignment = if (isCompleteSwipe) Alignment.CenterStart else Alignment.CenterEnd
-                                ) {
-                                    if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) {
-                                        Icon(
-                                            imageVector = if (isCompleteSwipe) Icons.Rounded.CheckCircleOutline else Icons.Rounded.DeleteOutline,
-                                            contentDescription = null,
-                                            tint = if (isCompleteSwipe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                }
+                        }
+                    }
+                } else if (state.activeTasks.isEmpty() && state.completedTasks.isEmpty()) {
+                    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Glass3DCard(state.isDarkTheme, true, { showCreateSheet = true }) {
+                            Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(if (state.selectedListId == STARRED_LIST_ID) Icons.Rounded.Star else Icons.Rounded.CheckCircleOutline, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
+                                Spacer(Modifier.height(14.dp)); Text(if (state.selectedListId == STARRED_LIST_ID) strings.noStarredTitle else strings.noTasksTitle, style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.height(6.dp)); Text(if (state.selectedListId == STARRED_LIST_ID) strings.noStarredSubtitle else strings.noTasksSubtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        ) {
-                            TaskListCard(
-                                bundle = bundle,
-                                darkTheme = state.isDarkTheme,
-                                onToggleTask = { viewModel.toggleTaskCompleted(bundle.task) },
-                                onToggleStar = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.toggleTaskStarred(bundle.task)
-                                },
+                        }
+                    }
+                } else if (isCurvedShelfMode) {
+                    Column(Modifier.fillMaxSize()) {
+                        if (state.totalParentTasks > 0) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { ProgressBanner(state.completedParentTasks, state.totalParentTasks, state.isDarkTheme) }
+                        if (state.activeTasks.isNotEmpty()) {
+                            Curved3DTaskShelf(
+                                tasks = state.activeTasks, darkTheme = state.isDarkTheme,
+                                onToggleTask = { viewModel.toggleTaskCompleted(it) },
+                                onToggleStar = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); viewModel.toggleTaskStarred(it) },
                                 onToggleSubtask = { viewModel.toggleTaskCompleted(it) },
-                                onClick = { editingTaskId = bundle.task.id }
+                                onOpenTask = { editingTaskId = it.task.id },
+                                modifier = Modifier.weight(1f)
                             )
-                        }
+                        } else Spacer(Modifier.weight(1f))
+                        if (state.completedTasks.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 78.dp), horizontalArrangement = Arrangement.Center) {
+                                AssistChip(onClick = { showCompletedSheet = true }, leadingIcon = { Icon(Icons.Rounded.CheckCircleOutline, null, Modifier.size(16.dp)) }, label = { Text(strings.completedSection(state.completedTasks.size)) })
+                            }
+                        } else Spacer(Modifier.height(78.dp))
                     }
-
-                    if (state.completedTasks.isNotEmpty()) {
-                        item(key = "completed_header") {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { viewModel.toggleCompletedSection() }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = strings.completedSection(state.completedTasks.size),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Icon(
-                                    imageVector = if (state.isCompletedExpanded) {
-                                        Icons.Rounded.ExpandLess
-                                    } else {
-                                        Icons.Rounded.ExpandMore
-                                    },
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        if (isListReorderMode) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(strings.reorderHint, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                Button(onClick = { isListReorderMode = false }) { Text(strings.reorderDone) }
                             }
                         }
-
-                        if (state.isCompletedExpanded) {
-                            items(state.completedTasks, key = { "done_${it.id}" }) { completed ->
-                                AnimatedVisibility(
-                                    visible = true,
-                                    enter = fadeIn() + expandVertically(),
-                                    exit = fadeOut() + shrinkVertically()
-                                ) {
-                                    Glass3DCard(
-                                        darkTheme = state.isDarkTheme,
-                                        onClick = { viewModel.toggleTaskCompleted(completed) }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Animated3DCheckbox(
-                                                checked = true,
-                                                onCheckedChange = { viewModel.toggleTaskCompleted(completed) }
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = completed.title,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                textDecoration = TextDecoration.LineThrough,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            IconButton(onClick = { viewModel.deleteTask(completed) }) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.DeleteOutline,
-                                                    contentDescription = strings.delete,
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
+                        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (state.totalParentTasks > 0) item(key = "progress_banner") { ProgressBanner(state.completedParentTasks, state.totalParentTasks, state.isDarkTheme) }
+                            itemsIndexed(state.activeTasks, key = { _, b -> b.task.id }) { idx, bundle ->
+                                val dismissState = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
+                                    when (value) {
+                                        SwipeToDismissBoxValue.StartToEnd -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); viewModel.toggleTaskCompleted(bundle.task); false }
+                                        SwipeToDismissBoxValue.EndToStart -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); viewModel.deleteTask(bundle.task); true }
+                                        SwipeToDismissBoxValue.Settled -> false
+                                    }
+                                })
+                                SwipeToDismissBox(state = dismissState, backgroundContent = {
+                                    val isComplete = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                                    val bg = when (dismissState.dismissDirection) { SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f); SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error.copy(alpha = 0.25f); SwipeToDismissBoxValue.Settled -> Color.Transparent }
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(bg).padding(horizontal = 24.dp), contentAlignment = if (isComplete) Alignment.CenterStart else Alignment.CenterEnd) {
+                                        if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) Icon(if (isComplete) Icons.Rounded.CheckCircleOutline else Icons.Rounded.DeleteOutline, null, tint = if (isComplete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                    }
+                                }) {
+                                    TaskListCard(bundle, state.isDarkTheme, isListReorderMode, idx > 0, idx < state.activeTasks.lastIndex, { if (idx > 0) viewModel.swapTaskOrder(bundle.task, state.activeTasks[idx - 1].task) }, { if (idx < state.activeTasks.lastIndex) viewModel.swapTaskOrder(bundle.task, state.activeTasks[idx + 1].task) }, { viewModel.toggleTaskCompleted(bundle.task) }, { haptic.performHapticFeedback(HapticFeedbackType.LongPress); viewModel.toggleTaskStarred(bundle.task) }, { viewModel.toggleTaskCompleted(it) }, { haptic.performHapticFeedback(HapticFeedbackType.LongPress); isListReorderMode = true }, { if (!isListReorderMode) editingTaskId = bundle.task.id })
+                                }
+                            }
+                            if (state.completedTasks.isNotEmpty()) {
+                                item(key = "completed_header") {
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { viewModel.toggleCompletedSection() }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(strings.completedSection(state.completedTasks.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Icon(if (state.isCompletedExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (state.isCompletedExpanded) {
+                                    itemsIndexed(state.completedTasks, key = { _, c -> "done_${c.id}" }) { _, completed ->
+                                        Glass3DCard(state.isDarkTheme, onClick = { viewModel.toggleTaskCompleted(completed) }) {
+                                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Animated3DCheckbox(true, { viewModel.toggleTaskCompleted(completed) }); Spacer(Modifier.width(8.dp))
+                                                Text(completed.title, style = MaterialTheme.typography.bodyLarge, textDecoration = TextDecoration.LineThrough, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                                                IconButton(onClick = { viewModel.deleteTask(completed) }) { Icon(Icons.Rounded.DeleteOutline, strings.delete, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                             }
                                         }
                                     }
@@ -666,413 +271,212 @@ fun TasksScreen(viewModel: TasksViewModel) {
                         }
                     }
                 }
+
+                // Bottom-Left Floating Gemini ("Jimmy") Button + Bottom-Right Add & Voice Buttons
+                if (!isCurrentListLocked) {
+                    FloatingActionButton(
+                        onClick = { showJimmySheet = true },
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(18.dp).shadow(12.dp, CircleShape)
+                    ) { Icon(Icons.Rounded.AutoAwesome, strings.jimmyTitle, modifier = Modifier.size(26.dp)) }
+
+                    Row(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SmallFloatingActionButton(
+                            onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (state.language == AppLanguage.ARABIC) "ar-EG" else "en-US")
+                                }
+                                runCatching { voiceLauncher.launch(intent) }
+                            },
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.primary
+                        ) { Icon(Icons.Rounded.Mic, strings.voiceTaskHint) }
+
+                        FloatingActionButton(
+                            onClick = { showCreateSheet = true },
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.shadow(12.dp, CircleShape)
+                        ) { Icon(Icons.Rounded.Add, strings.addTask, modifier = Modifier.size(28.dp)) }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showJimmySheet) {
+        GeminiAssistantSheet(viewModel = viewModel, language = state.language, onDismiss = { showJimmySheet = false })
+    }
+
+    if (showCompletedSheet) {
+        ModalBottomSheet(onDismissRequest = { showCompletedSheet = false }, containerColor = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+                Text(strings.completedSection(state.completedTasks.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(10.dp))
+                state.completedTasks.forEach { completed ->
+                    Row(Modifier.fillMaxWidth().clickable { viewModel.toggleTaskCompleted(completed) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Animated3DCheckbox(true, { viewModel.toggleTaskCompleted(completed) }); Spacer(Modifier.width(8.dp))
+                        Text(completed.title, style = MaterialTheme.typography.bodyLarge, textDecoration = TextDecoration.LineThrough, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { viewModel.deleteTask(completed) }) { Icon(Icons.Rounded.DeleteOutline, strings.delete) }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
 
     if (showCreateSheet || editingBundle != null) {
         TaskDetailSheet(
-            taskWithSubtasks = editingBundle,
-            lists = state.lists,
-            currentListId = state.selectedListId,
-            onDismiss = {
-                showCreateSheet = false
-                editingTaskId = null
-            },
-            onSaveNew = { title, notes, due, hasTime, starred, priority, reminderMode, repeatRule, repeatDaysMask, alarmSoundUri, listId ->
-                viewModel.addTask(
-                    title = title,
-                    notes = notes,
-                    dueDateMillis = due,
-                    hasTime = hasTime,
-                    isStarred = starred,
-                    priority = priority,
-                    reminderMode = reminderMode,
-                    repeatRule = repeatRule,
-                    repeatDaysMask = repeatDaysMask,
-                    alarmSoundUri = alarmSoundUri,
-                    targetListId = listId
-                )
-            },
+            taskWithSubtasks = editingBundle, lists = state.lists, currentListId = state.selectedListId,
+            onDismiss = { showCreateSheet = false; editingTaskId = null },
+            onSaveNew = { t, n, d, ht, s, p, rm, rr, rdm, asu, lid -> viewModel.addTask(t, n, d, ht, s, p, rm, rr, rdm, asu, lid) },
             onUpdateExisting = { viewModel.updateTask(it) },
-            onAddSubtask = { parentId, listId, subTitle ->
-                viewModel.addTask(
-                    title = subTitle,
-                    targetListId = listId,
-                    parentTaskId = parentId
-                )
-            },
+            onAddSubtask = { pid, lid, st -> viewModel.addTask(title = st, targetListId = lid, parentTaskId = pid) },
             onToggleSubtask = { viewModel.toggleTaskCompleted(it) },
             onDeleteSubtask = { viewModel.deleteTask(it) },
             onDeleteTask = { viewModel.deleteTask(it) }
         )
     }
 
-    if (showNewListDialog) {
-        ListNameDialog(
-            title = strings.createListTitle,
-            initialName = "",
-            onDismiss = { showNewListDialog = false },
-            onConfirm = { name ->
-                viewModel.createList(name)
-                showNewListDialog = false
+    if (showNewListDialog) ListNameDialog(strings.createListTitle, "", { showNewListDialog = false }) { viewModel.createList(it); showNewListDialog = false }
+    renamingList?.let { target -> ListNameDialog(strings.renameListTitle, target.name, { renamingList = null }) { viewModel.renameList(target, it); renamingList = null } }
+    if (showFocusTimer) FocusTimerDialog { showFocusTimer = false }
+
+    if (showTemplatesDialog) {
+        AlertDialog(onDismissRequest = { showTemplatesDialog = false }, title = { Text(strings.templatesTitle) }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { viewModel.addTemplateTasks(if (state.language == AppLanguage.ARABIC) listOf("شرب كوب ماء", "مراجعة خطة اليوم", "رياضة 15 دقيقة") else listOf("Drink water", "Review today's plan", "15m workout")); showTemplatesDialog = false }, modifier = Modifier.fillMaxWidth()) { Text(strings.templateMorning) }
+                OutlinedButton(onClick = { viewModel.addTemplateTasks(if (state.language == AppLanguage.ARABIC) listOf("خبز", "حليب", "فواكه وخضروات") else listOf("Bread", "Milk", "Fruits & Vegetables")); showTemplatesDialog = false }, modifier = Modifier.fillMaxWidth()) { Text(strings.templateShopping) }
+                OutlinedButton(onClick = { viewModel.addTemplateTasks(if (state.language == AppLanguage.ARABIC) listOf("ترتيب المهام المنتهية", "تحديد أهداف الأسبوع", "تنظيم الملفات") else listOf("Clean up completed", "Set weekly goals", "Organize files")); showTemplatesDialog = false }, modifier = Modifier.fillMaxWidth()) { Text(strings.templateWeekly) }
             }
-        )
+        }, confirmButton = { TextButton(onClick = { showTemplatesDialog = false }) { Text(strings.cancel) } })
     }
 
-    renamingList?.let { target ->
-        ListNameDialog(
-            title = strings.renameListTitle,
-            initialName = target.name,
-            onDismiss = { renamingList = null },
-            onConfirm = { name ->
-                viewModel.renameList(target, name)
-                renamingList = null
-            }
-        )
-    }
-
-    if (showSettingsDialog) {
-        AlertDialog(
-            onDismissRequest = { showSettingsDialog = false },
-            title = { Text(strings.settingsTitle) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = strings.appName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(text = strings.aboutDesc, style = MaterialTheme.typography.bodyMedium)
-                    HorizontalDivider()
-                    Text(text = strings.versionLabel, style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        text = strings.copyrightLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSettingsDialog = false }) {
-                    Text(strings.ok)
+    if (showTrashDialog) {
+        AlertDialog(onDismissRequest = { showTrashDialog = false }, title = { Text(strings.trashTitle) }, text = {
+            if (state.trashTasks.isEmpty()) Text(strings.trashEmpty)
+            else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                state.trashTasks.take(10).forEach { t ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(t.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { viewModel.restoreFromTrash(t.id) }) { Text(strings.trashRestore) }
+                    }
                 }
             }
-        )
+        }, dismissButton = { if (state.trashTasks.isNotEmpty()) TextButton(onClick = { viewModel.emptyTrash() }) { Text(strings.trashEmptyAll, color = MaterialTheme.colorScheme.error) } }, confirmButton = { TextButton(onClick = { showTrashDialog = false }) { Text(strings.ok) } })
     }
 
     if (showDeleteAllConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteAllConfirm = false },
-            title = { Text(strings.deleteAllConfirmTitle) },
-            text = { Text(strings.deleteAllConfirmBody) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteAllInCurrentList()
-                    showDeleteAllConfirm = false
-                }) {
-                    Text(strings.delete, color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteAllConfirm = false }) {
-                    Text(strings.cancel)
-                }
-            }
-        )
+        AlertDialog(onDismissRequest = { showDeleteAllConfirm = false }, title = { Text(strings.deleteAllConfirmTitle) }, text = { Text(strings.deleteAllConfirmBody) }, confirmButton = { TextButton(onClick = { viewModel.deleteAllInCurrentList(); showDeleteAllConfirm = false }) { Text(strings.delete, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton(onClick = { showDeleteAllConfirm = false }) { Text(strings.cancel) } })
     }
 }
 
 @Composable
-private fun SortMenuItem(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    DropdownMenuItem(
-        text = { Text(text) },
-        trailingIcon = {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
+private fun FocusTimerDialog(onDismiss: () -> Unit) {
+    val strings = LocalStrings.current; var secondsLeft by remember { mutableIntStateOf(25 * 60) }; var isRunning by remember { mutableStateOf(false) }
+    LaunchedEffect(isRunning) { while (isRunning && secondsLeft > 0) { delay(1000L); secondsLeft-- }; if (secondsLeft == 0) isRunning = false }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(strings.focusTimerTitle) }, text = {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(String.format("%02d:%02d", secondsLeft / 60, secondsLeft % 60), fontSize = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { isRunning = !isRunning }) { Text(if (isRunning) strings.pauseFocus else strings.startFocus) }
+                OutlinedButton(onClick = { isRunning = false; secondsLeft = 25 * 60 }) { Text(strings.resetFocus) }
             }
-        },
-        onClick = onClick
-    )
+        }
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text(strings.ok) } })
 }
 
 @Composable
-private fun ProgressBanner(
-    completed: Int,
-    total: Int,
-    darkTheme: Boolean
-) {
-    val strings = LocalStrings.current
-    val ratio = if (total > 0) completed.toFloat() / total.toFloat() else 0f
-    val animatedProgress by animateFloatAsState(
-        targetValue = ratio,
-        animationSpec = tween(durationMillis = 450),
-        label = "progress_anim"
-    )
-    val percent = (ratio * 100).toInt()
+private fun SortMenuItem(text: String, selected: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(text) }, trailingIcon = { if (selected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }, onClick = onClick)
+}
 
-    Glass3DCard(
-        darkTheme = darkTheme,
-        isHighlighted = percent == 100,
-        onClick = {}
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = strings.progressLabel(completed, total),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "$percent%",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+@Composable
+private fun ProgressBanner(completed: Int, total: Int, darkTheme: Boolean) {
+    val strings = LocalStrings.current; val ratio = if (total > 0) completed.toFloat() / total.toFloat() else 0f
+    val animatedProgress by animateFloatAsState(ratio, tween(450), label = "progress_anim"); val percent = (ratio * 100).toInt()
+    Glass3DCard(darkTheme, percent == 100, {}) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(strings.progressLabel(completed, total), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text("$percent%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
-            Spacer(modifier = Modifier.height(7.dp))
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                strokeCap = StrokeCap.Round
-            )
+            Spacer(Modifier.height(7.dp))
+            LinearProgressIndicator({ animatedProgress }, Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), StrokeCap.Round)
         }
     }
 }
 
 @Composable
-private fun ListTabChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
-        )
+private fun ListTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(shape = RoundedCornerShape(50), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TaskListCard(
-    bundle: TaskWithSubtasks,
-    darkTheme: Boolean,
-    onToggleTask: () -> Unit,
-    onToggleStar: () -> Unit,
-    onToggleSubtask: (TaskEntity) -> Unit,
-    onClick: () -> Unit
+    bundle: TaskWithSubtasks, darkTheme: Boolean, isReordering: Boolean, canMoveUp: Boolean, canMoveDown: Boolean,
+    onMoveUp: () -> Unit, onMoveDown: () -> Unit, onToggleTask: () -> Unit, onToggleStar: () -> Unit,
+    onToggleSubtask: (TaskEntity) -> Unit, onLongPress: () -> Unit, onClick: () -> Unit
 ) {
-    val strings = LocalStrings.current
-    val task = bundle.task
+    val strings = LocalStrings.current; val task = bundle.task
     val isOverdue = task.dueDateMillis != null && task.dueDateMillis < System.currentTimeMillis()
-    val cardText = MaterialTheme.colorScheme.onSurface
-    val cardMuted = MaterialTheme.colorScheme.onSurfaceVariant
+    val cardText = MaterialTheme.colorScheme.onSurface; val cardMuted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Glass3DCard(
-        darkTheme = darkTheme,
-        isHighlighted = task.isStarred || task.priority == 2 || isOverdue,
-        onClick = onClick
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                Animated3DCheckbox(
-                    checked = task.isCompleted,
-                    onCheckedChange = onToggleTask
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
+    Surface(modifier = Modifier.fillMaxWidth().shadow(if (darkTheme) 8.dp else 6.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = onClick, onLongClick = onLongPress), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, contentColor = cardText) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Animated3DCheckbox(task.isCompleted, onToggleTask); Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (task.priority > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (task.priority == 2) PriorityCrimson else PriorityAmber
-                                    )
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                        }
-                        Text(
-                            text = task.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (isOverdue) MaterialTheme.colorScheme.error else cardText,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (task.priority > 0) { Box(Modifier.size(8.dp).clip(CircleShape).background(if (task.priority == 2) PriorityCrimson else PriorityAmber)); Spacer(Modifier.width(6.dp)) }
+                        Text(task.title, style = MaterialTheme.typography.bodyLarge, color = if (isOverdue) MaterialTheme.colorScheme.error else cardText, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (isOverdue) {
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(Modifier.height(3.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.WarningAmber,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = strings.overdueBanner,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error
-                            )
+                            Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp))
+                            Text(strings.overdueBanner, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
                         }
                     }
-                    if (task.notes.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = task.notes,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = cardMuted,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    if (task.notes.isNotBlank()) { Spacer(Modifier.height(3.dp)); Text(task.notes, style = MaterialTheme.typography.bodyMedium, color = cardMuted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     if (task.dueDateMillis != null || task.reminderMode > 0 || task.repeatRule > 0) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (task.dueDateMillis != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isOverdue) {
-                                        MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
-                                    } else {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                    }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Schedule,
-                                            contentDescription = null,
-                                            tint = if (isOverdue) {
-                                                MaterialTheme.colorScheme.error
-                                            } else {
-                                                MaterialTheme.colorScheme.primary
-                                            },
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = formatDueDate(task.dueDateMillis, task.hasTime),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (isOverdue) {
-                                                MaterialTheme.colorScheme.error
-                                            } else {
-                                                MaterialTheme.colorScheme.primary
-                                            }
-                                        )
+                                Surface(shape = RoundedCornerShape(10.dp), color = if (isOverdue) MaterialTheme.colorScheme.error.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
+                                    Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.Schedule, null, tint = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp)); Text(formatDueDate(task.dueDateMillis, task.hasTime), style = MaterialTheme.typography.labelMedium, color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
-                            if (task.reminderMode > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = if (task.reminderMode == 2) Icons.Rounded.Alarm else Icons.Rounded.NotificationsActive,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(3.dp))
-                                        Text(
-                                            text = if (task.reminderMode == 2) strings.alarmBadge else strings.notifBadge,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                            if (task.repeatRule > 0) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Repeat,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
+                            if (task.reminderMode > 0) Icon(if (task.reminderMode == 2) Icons.Rounded.Alarm else Icons.Rounded.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                            if (task.repeatRule > 0) Icon(Icons.Rounded.Repeat, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
-                IconButton(onClick = onToggleStar) {
-                    Icon(
-                        imageVector = if (task.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        contentDescription = null,
-                        tint = if (task.isStarred) StarGold else cardMuted
-                    )
-                }
+                if (isReordering) Row { IconButton(enabled = canMoveUp, onClick = onMoveUp) { Icon(Icons.Rounded.ArrowUpward, null) }; IconButton(enabled = canMoveDown, onClick = onMoveDown) { Icon(Icons.Rounded.ArrowDownward, null) } }
+                else IconButton(onClick = onToggleStar) { Icon(if (task.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null, tint = if (task.isStarred) StarGold else cardMuted) }
             }
-
             if (bundle.subtasks.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
                 bundle.subtasks.forEach { sub ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 28.dp, top = 2.dp, bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Animated3DCheckbox(
-                            checked = sub.isCompleted,
-                            onCheckedChange = { onToggleSubtask(sub) },
-                            size = 18.dp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = sub.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                            color = if (sub.isCompleted) cardMuted else cardText
-                        )
+                    Row(Modifier.fillMaxWidth().padding(start = 28.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Animated3DCheckbox(sub.isCompleted, { onToggleSubtask(sub) }, size = 18.dp); Spacer(Modifier.width(6.dp))
+                        Text(sub.title, style = MaterialTheme.typography.bodyMedium, textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None, color = if (sub.isCompleted) cardMuted else cardText)
                     }
                 }
             }
@@ -1081,40 +485,7 @@ private fun TaskListCard(
 }
 
 @Composable
-private fun ListNameDialog(
-    title: String,
-    initialName: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    val strings = LocalStrings.current
-    var name by remember { mutableStateOf(initialName) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = { Text(strings.listNameHint) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank(),
-                onClick = { onConfirm(name) }
-            ) {
-                Text(strings.save)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(strings.cancel)
-            }
-        }
-    )
+private fun ListNameDialog(title: String, initialName: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    val strings = LocalStrings.current; var name by remember { mutableStateOf(initialName) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { OutlinedTextField(value = name, onValueChange = { name = it }, placeholder = { Text(strings.listNameHint) }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) }, confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onConfirm(name) }) { Text(strings.save) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } })
 }
