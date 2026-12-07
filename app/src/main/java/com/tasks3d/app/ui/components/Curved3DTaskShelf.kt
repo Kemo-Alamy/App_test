@@ -2,8 +2,10 @@ package com.tasks3d.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +31,8 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +54,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,12 +111,14 @@ fun Curved3DTaskShelf(
     onToggleTask: (TaskEntity) -> Unit,
     onToggleStar: (TaskEntity) -> Unit,
     onToggleSubtask: (TaskEntity) -> Unit,
+    onSwapOrder: (TaskEntity, TaskEntity) -> Unit,
     onOpenTask: (TaskWithSubtasks) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (tasks.isEmpty()) return
 
     val strings = LocalStrings.current
+    val haptic = LocalHapticFeedback.current
     var targetIndex by remember { mutableIntStateOf(0) }
     val clampedTarget = targetIndex.coerceIn(0, tasks.lastIndex)
     if (clampedTarget != targetIndex) {
@@ -120,6 +128,7 @@ fun Curved3DTaskShelf(
     var targetFloat by remember { mutableFloatStateOf(clampedTarget.toFloat()) }
     var currentPos by remember { mutableFloatStateOf(clampedTarget.toFloat()) }
     var isDragging by remember { mutableStateOf(false) }
+    var isReorderMode by remember { mutableStateOf(false) }
 
     LaunchedEffect(clampedTarget, isDragging) {
         if (!isDragging) {
@@ -150,6 +159,49 @@ fun Curved3DTaskShelf(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (isReorderMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        enabled = activeIdx > 0,
+                        onClick = {
+                            if (activeIdx > 0) {
+                                onSwapOrder(tasks[activeIdx].task, tasks[activeIdx - 1].task)
+                                targetIndex = activeIdx - 1
+                            }
+                        }
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null)
+                    }
+                    Text(
+                        text = strings.reorderHint,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    IconButton(
+                        enabled = activeIdx < tasks.lastIndex,
+                        onClick = {
+                            if (activeIdx < tasks.lastIndex) {
+                                onSwapOrder(tasks[activeIdx].task, tasks[activeIdx + 1].task)
+                                targetIndex = activeIdx + 1
+                            }
+                        }
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                    }
+                }
+                Button(onClick = { isReorderMode = false }) {
+                    Text(strings.reorderDone)
+                }
+            }
+        }
+
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -222,15 +274,21 @@ fun Curved3DTaskShelf(
                     ShelfTaskCard3D(
                         bundle = bundle,
                         isCenter = o > 0.75f,
+                        isReordering = isReorderMode && o > 0.75f,
                         openFactor = o,
                         shadeAlpha = shadeAlpha,
-                        darkTheme = darkTheme,
                         onToggleTask = { onToggleTask(bundle.task) },
                         onToggleStar = { onToggleStar(bundle.task) },
                         onToggleSubtask = onToggleSubtask,
+                        onLongPress = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            targetIndex = idx
+                            targetFloat = idx.toFloat()
+                            isReorderMode = true
+                        },
                         onClick = {
                             if (abs(r) < 0.35f) {
-                                onOpenTask(bundle)
+                                if (!isReorderMode) onOpenTask(bundle)
                             } else {
                                 targetIndex = idx
                                 targetFloat = idx.toFloat()
@@ -346,30 +404,38 @@ fun Curved3DTaskShelf(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShelfTaskCard3D(
     bundle: TaskWithSubtasks,
     isCenter: Boolean,
+    isReordering: Boolean,
     openFactor: Float,
     shadeAlpha: Float,
-    darkTheme: Boolean,
     onToggleTask: () -> Unit,
     onToggleStar: () -> Unit,
     onToggleSubtask: (TaskEntity) -> Unit,
+    onLongPress: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalStrings.current
     val task = bundle.task
     val shape = RoundedCornerShape(24.dp)
     val isOverdue = task.dueDateMillis != null && task.dueDateMillis < System.currentTimeMillis()
-    val cardBg = MaterialTheme.colorScheme.surface
+    val cardBg = if (isOverdue) {
+        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
     val cardText = MaterialTheme.colorScheme.onSurface
     val cardMuted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    val borderColor = if (task.isStarred || isCenter) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
-    } else {
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    val borderColor = when {
+        isReordering -> MaterialTheme.colorScheme.primary
+        isOverdue -> MaterialTheme.colorScheme.error
+        task.isStarred || isCenter -> MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
     }
 
     Surface(
@@ -381,11 +447,14 @@ private fun ShelfTaskCard3D(
                 spotColor = Color.Black.copy(alpha = 0.28f)
             )
             .clip(shape)
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongPress
+            ),
         shape = shape,
-        color = cardBg,
+        color = if (isOverdue) MaterialTheme.colorScheme.surface else cardBg,
         contentColor = cardText,
-        border = BorderStroke(if (isCenter) 1.4.dp else 1.dp, borderColor)
+        border = BorderStroke(if (isCenter || isOverdue) 1.6.dp else 1.dp, borderColor)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -427,10 +496,27 @@ private fun ShelfTaskCard3D(
                     Text(
                         text = task.title,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = cardText,
+                        color = if (isOverdue) MaterialTheme.colorScheme.error else cardText,
                         maxLines = if (openFactor > 0.5f) 3 else 4,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (isOverdue) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = strings.overdueBanner,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                     if (task.notes.isNotBlank() && openFactor > 0.4f) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
