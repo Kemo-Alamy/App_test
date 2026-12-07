@@ -21,4 +21,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "Tasks3D"
 include(":app")
-
