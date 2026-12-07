@@ -25,12 +25,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: TasksViewModel = viewModel()
             val state by viewModel.uiState.collectAsState()
-
-            val layoutDirection = if (state.language == AppLanguage.ARABIC) {
-                LayoutDirection.Rtl
-            } else {
-                LayoutDirection.Ltr
-            }
+            val layoutDirection = if (state.language == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
             val appStrings = if (state.language == AppLanguage.ARABIC) ArStrings else EnStrings
 
             CompositionLocalProvider(
