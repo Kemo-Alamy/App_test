@@ -94,6 +94,7 @@ fun TaskDetailSheet(
         priority: Int,
         reminderMode: Int,
         repeatRule: Int,
+        repeatDaysMask: Int,
         alarmSoundUri: String,
         listId: Long
     ) -> Unit,
@@ -119,6 +120,7 @@ fun TaskDetailSheet(
     var priority by remember(existing?.id) { mutableIntStateOf(existing?.priority ?: 0) }
     var reminderMode by remember(existing?.id) { mutableIntStateOf(existing?.reminderMode ?: 0) }
     var repeatRule by remember(existing?.id) { mutableIntStateOf(existing?.repeatRule ?: 0) }
+    var repeatDaysMask by remember(existing?.id) { mutableIntStateOf(existing?.repeatDaysMask ?: 0) }
     var alarmSoundUri by remember(existing?.id) { mutableStateOf(existing?.alarmSoundUri ?: "default_alarm") }
     var selectedListId by remember(existing?.id) {
         mutableStateOf(
@@ -450,6 +452,37 @@ fun TaskDetailSheet(
                     onClick = { repeatRule = 3 },
                     label = { Text(strings.repeatMonthly) }
                 )
+                FilterChip(
+                    selected = repeatRule == 4,
+                    onClick = { repeatRule = 4 },
+                    label = { Text(strings.repeatCustomDays) }
+                )
+            }
+
+            if (repeatRule == 4) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    strings.dayNamesShort.forEachIndexed { dayIdx, dayLabel ->
+                        val bit = 1 shl dayIdx
+                        val selected = (repeatDaysMask and bit) != 0
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                repeatDaysMask = if (selected) {
+                                    repeatDaysMask and bit.inv()
+                                } else {
+                                    repeatDaysMask or bit
+                                }
+                            },
+                            label = { Text(dayLabel) }
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -574,6 +607,7 @@ fun TaskDetailSheet(
                                     priority = priority,
                                     reminderMode = reminderMode,
                                     repeatRule = repeatRule,
+                                    repeatDaysMask = repeatDaysMask,
                                     alarmSoundUri = alarmSoundUri,
                                     listId = selectedListId
                                 )
@@ -588,6 +622,7 @@ fun TaskDetailSheet(
                                 priority,
                                 reminderMode,
                                 repeatRule,
+                                repeatDaysMask,
                                 alarmSoundUri,
                                 selectedListId
                             )

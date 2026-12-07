@@ -31,10 +31,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -44,17 +46,20 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewList
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -118,6 +123,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     var isCurvedShelfMode by remember { mutableStateOf(true) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showDeleteAllConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(strings) {
         viewModel.snackbarEvents.collect { event ->
@@ -141,6 +148,12 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     if (result == SnackbarResult.ActionPerformed) {
                         viewModel.undoDeletion(event.deletedBundle)
                     }
+                }
+                is SnackbarEvent.OverdueAlert -> {
+                    snackbarHostState.showSnackbar(
+                        message = strings.overdueAlertMsg(event.taskNames),
+                        duration = SnackbarDuration.Long
+                    )
                 }
             }
         }
@@ -226,29 +239,33 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                     expanded = showSortMenu,
                                     onDismissRequest = { showSortMenu = false }
                                 ) {
-                                    DropdownMenuItem(
-                                        text = { Text(strings.sortMyOrder) },
+                                    SortMenuItem(
+                                        text = strings.sortMyOrder,
+                                        selected = state.sortOption == SortOption.MY_ORDER,
                                         onClick = {
                                             viewModel.setSortOption(SortOption.MY_ORDER)
                                             showSortMenu = false
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(strings.sortDate) },
+                                    SortMenuItem(
+                                        text = strings.sortDate,
+                                        selected = state.sortOption == SortOption.DUE_DATE,
                                         onClick = {
                                             viewModel.setSortOption(SortOption.DUE_DATE)
                                             showSortMenu = false
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(strings.sortStarred) },
+                                    SortMenuItem(
+                                        text = strings.sortStarred,
+                                        selected = state.sortOption == SortOption.STARRED_FIRST,
                                         onClick = {
                                             viewModel.setSortOption(SortOption.STARRED_FIRST)
                                             showSortMenu = false
                                         }
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(strings.sortPriority) },
+                                    SortMenuItem(
+                                        text = strings.sortPriority,
+                                        selected = state.sortOption == SortOption.PRIORITY_HIGH,
                                         onClick = {
                                             viewModel.setSortOption(SortOption.PRIORITY_HIGH)
                                             showSortMenu = false
@@ -258,23 +275,57 @@ fun TasksScreen(viewModel: TasksViewModel) {
                             }
 
                             val currentList = state.lists.firstOrNull { it.id == state.selectedListId }
-                            if (currentList != null) {
-                                Box {
-                                    IconButton(onClick = { showMoreMenu = true }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.MoreVert,
-                                            contentDescription = null,
-                                            tint = iconTint
+                            Box {
+                                IconButton(onClick = { showMoreMenu = true }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = null,
+                                        tint = iconTint
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showMoreMenu,
+                                    onDismissRequest = { showMoreMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                                        text = { Text(strings.settingsTitle) },
+                                        onClick = {
+                                            showSettingsDialog = true
+                                            showMoreMenu = false
+                                        }
+                                    )
+                                    if (currentList != null) {
+                                        DropdownMenuItem(
+                                            leadingIcon = { Icon(Icons.Rounded.DoneAll, contentDescription = null) },
+                                            text = { Text(strings.completeAllTasks) },
+                                            onClick = {
+                                                viewModel.completeAllInCurrentList()
+                                                showMoreMenu = false
+                                            }
                                         )
-                                    }
-                                    DropdownMenu(
-                                        expanded = showMoreMenu,
-                                        onDismissRequest = { showMoreMenu = false }
-                                    ) {
                                         DropdownMenuItem(
                                             leadingIcon = {
-                                                Icon(Icons.Rounded.Edit, contentDescription = null)
+                                                Icon(
+                                                    Icons.Rounded.DeleteOutline,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
                                             },
+                                            text = {
+                                                Text(
+                                                    strings.deleteAllTasks,
+                                                    color = MaterialTheme.colorScheme.error
+                                                )
+                                            },
+                                            onClick = {
+                                                showDeleteAllConfirm = true
+                                                showMoreMenu = false
+                                            }
+                                        )
+                                        HorizontalDivider()
+                                        DropdownMenuItem(
+                                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                                             text = { Text(strings.rename) },
                                             onClick = {
                                                 renamingList = currentList
@@ -283,9 +334,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                                         )
                                         if (state.completedTasks.isNotEmpty()) {
                                             DropdownMenuItem(
-                                                leadingIcon = {
-                                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null)
-                                                },
+                                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
                                                 text = { Text(strings.deleteCompleted) },
                                                 onClick = {
                                                     viewModel.deleteAllCompletedInCurrentList()
@@ -457,6 +506,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                             viewModel.toggleTaskStarred(it)
                         },
                         onToggleSubtask = { viewModel.toggleTaskCompleted(it) },
+                        onSwapOrder = { a, b -> viewModel.swapTaskOrder(a, b) },
                         onOpenTask = { editingTaskId = it.task.id },
                         modifier = Modifier.weight(1f)
                     )
@@ -629,7 +679,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                 showCreateSheet = false
                 editingTaskId = null
             },
-            onSaveNew = { title, notes, due, hasTime, starred, priority, reminderMode, repeatRule, alarmSoundUri, listId ->
+            onSaveNew = { title, notes, due, hasTime, starred, priority, reminderMode, repeatRule, repeatDaysMask, alarmSoundUri, listId ->
                 viewModel.addTask(
                     title = title,
                     notes = notes,
@@ -639,6 +689,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                     priority = priority,
                     reminderMode = reminderMode,
                     repeatRule = repeatRule,
+                    repeatDaysMask = repeatDaysMask,
                     alarmSoundUri = alarmSoundUri,
                     targetListId = listId
                 )
@@ -680,6 +731,77 @@ fun TasksScreen(viewModel: TasksViewModel) {
             }
         )
     }
+
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text(strings.settingsTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = strings.appName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(text = strings.aboutDesc, style = MaterialTheme.typography.bodyMedium)
+                    HorizontalDivider()
+                    Text(text = strings.versionLabel, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        text = strings.copyrightLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettingsDialog = false }) {
+                    Text(strings.ok)
+                }
+            }
+        )
+    }
+
+    if (showDeleteAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllConfirm = false },
+            title = { Text(strings.deleteAllConfirmTitle) },
+            text = { Text(strings.deleteAllConfirmBody) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteAllInCurrentList()
+                    showDeleteAllConfirm = false
+                }) {
+                    Text(strings.delete, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllConfirm = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SortMenuItem(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        trailingIcon = {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
+        onClick = onClick
+    )
 }
 
 @Composable
@@ -779,7 +901,7 @@ private fun TaskListCard(
 
     Glass3DCard(
         darkTheme = darkTheme,
-        isHighlighted = task.isStarred || task.priority == 2,
+        isHighlighted = task.isStarred || task.priority == 2 || isOverdue,
         onClick = onClick
     ) {
         Column(
@@ -812,10 +934,27 @@ private fun TaskListCard(
                         Text(
                             text = task.title,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = cardText,
+                            color = if (isOverdue) MaterialTheme.colorScheme.error else cardText,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    if (isOverdue) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = strings.overdueBanner,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                     if (task.notes.isNotBlank()) {
                         Spacer(modifier = Modifier.height(3.dp))

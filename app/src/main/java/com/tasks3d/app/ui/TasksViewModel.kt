@@ -44,6 +44,7 @@ data class TasksUiState(
 sealed interface SnackbarEvent {
     data class TaskCompleted(val task: TaskEntity) : SnackbarEvent
     data class TaskDeleted(val deletedBundle: List<TaskEntity>) : SnackbarEvent
+    data class OverdueAlert(val taskNames: String) : SnackbarEvent
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -91,6 +92,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         val dark = values[5] as Boolean
         val lang = values[6] as AppLanguage
         val query = (values[7] as String).trim()
+        val now = System.currentTimeMillis()
 
         val effectiveListId = if (selectedId == 0L && lists.isNotEmpty()) {
             lists.first().id
@@ -101,15 +103,18 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             _selectedListId.value = effectiveListId
         }
 
-        val allParentsCount = allTasks.count { it.parentTaskId == null }
-        val completedParentsCount = allTasks.count { it.parentTaskId == null && it.isCompleted }
+        // Only count & show tasks whose visibleFromMillis <= now (hidden until 12:00 AM of scheduled day)
+        val visibleTasks = allTasks.filter { it.visibleFromMillis <= now || it.isCompleted }
 
-        val activeParents = allTasks.filter { parent ->
+        val allParentsCount = visibleTasks.count { it.parentTaskId == null }
+        val completedParentsCount = visibleTasks.count { it.parentTaskId == null && it.isCompleted }
+
+        val activeParents = visibleTasks.filter { parent ->
             !parent.isCompleted && parent.parentTaskId == null && (
                 query.isEmpty() ||
                     parent.title.contains(query, ignoreCase = true) ||
                     parent.notes.contains(query, ignoreCase = true) ||
-                    allTasks.any { sub ->
+                    visibleTasks.any { sub ->
                         sub.parentTaskId == parent.id && sub.title.contains(query, ignoreCase = true)
                     }
                 )
@@ -134,12 +139,12 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val activeWithSubtasks = sortedParents.map { parent ->
-            val subs = allTasks.filter { it.parentTaskId == parent.id }
+            val subs = visibleTasks.filter { it.parentTaskId == parent.id }
                 .sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenBy { it.createdAt })
             TaskWithSubtasks(parent, subs)
         }
 
-        val completed = allTasks
+        val completed = visibleTasks
             .filter {
                 it.isCompleted && it.parentTaskId == null && (
                     query.isEmpty() || it.title.contains(query, ignoreCase = true)
@@ -177,6 +182,11 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             if (createdId > 0L) {
                 _selectedListId.value = createdId
             }
+            val overdue = repository.getOverdueTasks()
+            if (overdue.isNotEmpty()) {
+                val names = overdue.take(3).joinToString("، ") { it.title }
+                _snackbarEvents.emit(SnackbarEvent.OverdueAlert(names))
+            }
         }
     }
 
@@ -213,6 +223,14 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         repository.saveSortOption(option)
     }
 
+    fun swapTaskOrder(a: TaskEntity, b: TaskEntity) {
+        viewModelScope.launch {
+            _sortOption.value = SortOption.MY_ORDER
+            repository.saveSortOption(SortOption.MY_ORDER)
+            repository.swapTaskOrder(a, b)
+        }
+    }
+
     fun createList(name: String) {
         if (name.isBlank()) return
         viewModelScope.launch {
@@ -245,6 +263,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         priority: Int = 0,
         reminderMode: Int = 0,
         repeatRule: Int = 0,
+        repeatDaysMask: Int = 0,
         alarmSoundUri: String = "",
         targetListId: Long? = null,
         parentTaskId: Long? = null
@@ -268,6 +287,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
                 priority = priority,
                 reminderMode = reminderMode,
                 repeatRule = repeatRule,
+                repeatDaysMask = repeatDaysMask,
                 alarmSoundUri = alarmSoundUri,
                 parentTaskId = parentTaskId
             )
@@ -311,6 +331,20 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     fun undoDeletion(bundle: List<TaskEntity>) {
         viewModelScope.launch {
             repository.restoreTasks(bundle)
+        }
+    }
+
+    fun completeAllInCurrentList() {
+        val id = _selectedListId.value
+        if (id > 0L) {
+            viewModelScope.launch { repository.completeAllInList(id) }
+        }
+    }
+
+    fun deleteAllInCurrentList() {
+        val id = _selectedListId.value
+        if (id > 0L) {
+            viewModelScope.launch { repository.deleteAllInList(id) }
         }
     }
 
