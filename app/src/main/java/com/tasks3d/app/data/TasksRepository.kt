@@ -28,6 +28,8 @@ class TasksRepository(context: Context) {
 
     fun observeStarredTasks(): Flow<List<TaskEntity>> = dao.observeStarredTasks()
 
+    suspend fun getOverdueTasks(): List<TaskEntity> = dao.getOverdueTasksOnce(System.currentTimeMillis())
+
     suspend fun ensureDefaultList(defaultName: String): Long {
         if (dao.getListCount() == 0) {
             return dao.insertList(
@@ -71,6 +73,7 @@ class TasksRepository(context: Context) {
         priority: Int = 0,
         reminderMode: Int = 0,
         repeatRule: Int = 0,
+        repeatDaysMask: Int = 0,
         alarmSoundUri: String = "",
         parentTaskId: Long? = null
     ): Long {
@@ -85,7 +88,10 @@ class TasksRepository(context: Context) {
             priority = priority,
             reminderMode = reminderMode,
             repeatRule = repeatRule,
-            alarmSoundUri = alarmSoundUri
+            repeatDaysMask = repeatDaysMask,
+            visibleFromMillis = 0L,
+            alarmSoundUri = alarmSoundUri,
+            sortOrder = (System.currentTimeMillis() / 1000L).toInt()
         )
         val id = dao.insertTask(entity)
         scheduler.schedule(entity.copy(id = id))
@@ -97,11 +103,30 @@ class TasksRepository(context: Context) {
         scheduler.schedule(task)
     }
 
+    suspend fun swapTaskOrder(a: TaskEntity, b: TaskEntity) {
+        val orderA = if (a.sortOrder == b.sortOrder) a.sortOrder else a.sortOrder
+        val orderB = if (a.sortOrder == b.sortOrder) a.sortOrder + 1 else b.sortOrder
+        dao.updateTasks(
+            listOf(
+                a.copy(sortOrder = orderB),
+                b.copy(sortOrder = orderA)
+            )
+        )
+    }
+
     suspend fun markTaskCompletedById(taskId: Long) {
         val task = dao.getTaskById(taskId) ?: return
         if (!task.isCompleted) {
             toggleTaskCompleted(task)
         }
+    }
+
+    suspend fun completeAllInList(listId: Long) {
+        dao.completeAllInList(listId, System.currentTimeMillis())
+    }
+
+    suspend fun deleteAllInList(listId: Long) {
+        dao.deleteAllInList(listId)
     }
 
     suspend fun toggleTaskCompleted(task: TaskEntity): TaskEntity {
@@ -116,13 +141,16 @@ class TasksRepository(context: Context) {
             if (updated.repeatRule > 0 && updated.parentTaskId == null) {
                 val nextDue = computeNextOccurrence(
                     updated.dueDateMillis ?: System.currentTimeMillis(),
-                    updated.repeatRule
+                    updated.repeatRule,
+                    updated.repeatDaysMask
                 )
+                val visibleFrom = startOfDayMillis(nextDue)
                 val nextTask = updated.copy(
                     id = 0,
                     isCompleted = false,
                     completedAt = null,
                     dueDateMillis = nextDue,
+                    visibleFromMillis = visibleFrom,
                     createdAt = System.currentTimeMillis()
                 )
                 val newId = dao.insertTask(nextTask)
@@ -134,7 +162,17 @@ class TasksRepository(context: Context) {
         return updated
     }
 
-    private fun computeNextOccurrence(baseMillis: Long, repeatRule: Int): Long {
+    private fun startOfDayMillis(millis: Long): Long {
+        return Calendar.getInstance().apply {
+            timeInMillis = millis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    private fun computeNextOccurrence(baseMillis: Long, repeatRule: Int, repeatDaysMask: Int): Long {
         val now = System.currentTimeMillis()
         val cal = Calendar.getInstance().apply { timeInMillis = baseMillis }
         var guard = 0
@@ -143,10 +181,22 @@ class TasksRepository(context: Context) {
                 1 -> cal.add(Calendar.DAY_OF_YEAR, 1)
                 2 -> cal.add(Calendar.WEEK_OF_YEAR, 1)
                 3 -> cal.add(Calendar.MONTH, 1)
+                4 -> {
+                    cal.add(Calendar.DAY_OF_YEAR, 1)
+                    if (repeatDaysMask != 0) {
+                        var dayGuard = 0
+                        while (dayGuard < 8) {
+                            val dowBit = 1 shl (cal.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY)
+                            if ((repeatDaysMask and dowBit) != 0) break
+                            cal.add(Calendar.DAY_OF_YEAR, 1)
+                            dayGuard++
+                        }
+                    }
+                }
                 else -> break
             }
             guard++
-        } while (cal.timeInMillis <= now && guard < 400)
+        } while ((cal.timeInMillis <= now || startOfDayMillis(cal.timeInMillis) <= startOfDayMillis(now)) && guard < 400)
         return cal.timeInMillis
     }
 

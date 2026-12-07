@@ -28,7 +28,7 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE listId = :listId ORDER BY sortOrder ASC, createdAt DESC")
     fun observeTasksForList(listId: Long): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE isStarred = 1 ORDER BY createdAt DESC")
+    @Query("SELECT * FROM tasks WHERE isStarred = 1 ORDER BY sortOrder ASC, createdAt DESC")
     fun observeStarredTasks(): Flow<List<TaskEntity>>
 
     @Query("SELECT * FROM tasks WHERE id = :taskId LIMIT 1")
@@ -37,11 +37,17 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE parentTaskId = :parentId")
     suspend fun getSubtasksOnce(parentId: Long): List<TaskEntity>
 
+    @Query("SELECT * FROM tasks WHERE isCompleted = 0 AND parentTaskId IS NULL AND dueDateMillis IS NOT NULL AND dueDateMillis < :now AND visibleFromMillis <= :now")
+    suspend fun getOverdueTasksOnce(now: Long): List<TaskEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTask(task: TaskEntity): Long
 
     @Update
     suspend fun updateTask(task: TaskEntity)
+
+    @Update
+    suspend fun updateTasks(tasks: List<TaskEntity>)
 
     @Delete
     suspend fun deleteTask(task: TaskEntity)
@@ -51,4 +57,10 @@ interface TaskDao {
 
     @Query("DELETE FROM tasks WHERE listId = :listId AND isCompleted = 1")
     suspend fun deleteCompletedInList(listId: Long)
+
+    @Query("UPDATE tasks SET isCompleted = 1, completedAt = :now WHERE listId = :listId AND isCompleted = 0 AND visibleFromMillis <= :now")
+    suspend fun completeAllInList(listId: Long, now: Long)
+
+    @Query("DELETE FROM tasks WHERE listId = :listId")
+    suspend fun deleteAllInList(listId: Long)
 }

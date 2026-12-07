@@ -31,7 +31,9 @@ data class TaskEntity(
     val isStarred: Boolean = false,
     val priority: Int = 0,
     val reminderMode: Int = 0,
-    val repeatRule: Int = 0,
+    val repeatRule: Int = 0,      // 0=None, 1=Daily, 2=Weekly, 3=Monthly, 4=CustomDays
+    val repeatDaysMask: Int = 0,  // Bitmask: Sun=1, Mon=2, Tue=4, Wed=8, Thu=16, Fri=32, Sat=64
+    val visibleFromMillis: Long = 0L,
     val alarmSoundUri: String = "",
     val sortOrder: Int = 0,
     val createdAt: Long = System.currentTimeMillis()
