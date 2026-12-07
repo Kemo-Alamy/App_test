@@ -9,6 +9,7 @@ data class TaskListEntity(
     val id: Long = 0,
     val name: String,
     val isDefault: Boolean = false,
+    val isLocked: Boolean = false,
     val sortOrder: Int = 0,
     val createdAt: Long = System.currentTimeMillis()
 )

@@ -5,11 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(
-    entities = [TaskListEntity::class, TaskEntity::class],
-    version = 4,
-    exportSchema = false
-)
+@Database(entities = [TaskListEntity::class, TaskEntity::class], version = 5, exportSchema = false)
 abstract class TasksDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
 
@@ -19,11 +15,7 @@ abstract class TasksDatabase : RoomDatabase() {
 
         fun getInstance(context: Context): TasksDatabase {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    TasksDatabase::class.java,
-                    "tasks_3d_database"
-                )
+                INSTANCE ?: Room.databaseBuilder(context.applicationContext, TasksDatabase::class.java, "tasks_3d_database")
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }
