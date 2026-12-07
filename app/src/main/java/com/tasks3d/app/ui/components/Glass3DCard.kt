@@ -25,59 +25,17 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun Glass3DCard(
-    darkTheme: Boolean,
-    isHighlighted: Boolean = false,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
+    darkTheme: Boolean, isHighlighted: Boolean = false, onClick: () -> Unit,
+    modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit
 ) {
     var isPressed by remember { mutableStateOf(false) }
-
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "card_scale"
-    )
-
+    val scale by animateFloatAsState(if (isPressed) 0.98f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "card_scale")
     val shape = RoundedCornerShape(20.dp)
-    val bgColor = MaterialTheme.colorScheme.surface
-    val borderColor = if (isHighlighted) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-    } else {
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-    }
+    val borderColor = if (isHighlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .shadow(
-                elevation = if (darkTheme) 8.dp else 6.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.25f),
-                spotColor = Color.Black.copy(alpha = 0.25f)
-            )
-            .pointerInput(onClick) {
-                detectTapGestures(
-                    onPress = {
-                        isPressed = true
-                        tryAwaitRelease()
-                        isPressed = false
-                    },
-                    onTap = { onClick() }
-                )
-            },
-        shape = shape,
-        color = bgColor,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, borderColor)
-    ) {
-        Box(content = content)
-    }
+        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.shadow(if (darkTheme) 8.dp else 6.dp, shape)
+            .pointerInput(onClick) { detectTapGestures(onPress = { isPressed = true; tryAwaitRelease(); isPressed = false }, onTap = { onClick() }) },
+        shape = shape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, borderColor)
+    ) { Box(content = content) }
 }

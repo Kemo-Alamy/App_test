@@ -11,31 +11,11 @@ import com.tasks3d.app.ui.theme.CafeBgLight
 import com.tasks3d.app.ui.theme.CharcoalBgDark
 
 @Composable
-fun Motion3DBackground(
-    darkTheme: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun Motion3DBackground(darkTheme: Boolean, modifier: Modifier = Modifier) {
     val bgBrush = if (darkTheme) {
-        Brush.verticalGradient(
-            colors = listOf(
-                CharcoalBgDark,
-                Color(0xFF17191E),
-                CharcoalBgDark
-            )
-        )
+        Brush.verticalGradient(listOf(CharcoalBgDark, Color(0xFF17191E), CharcoalBgDark))
     } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                CafeBgLight,
-                Color(0xFFFDFBF7),
-                Color(0xFFEFE6DA)
-            )
-        )
+        Brush.verticalGradient(listOf(CafeBgLight, Color(0xFFFDFBF7), Color(0xFFEFE6DA)))
     }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(bgBrush)
-    )
+    Box(modifier = modifier.fillMaxSize().background(bgBrush))
 }
