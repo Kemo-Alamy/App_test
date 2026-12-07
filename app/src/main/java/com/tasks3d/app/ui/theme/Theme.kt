@@ -10,13 +10,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Dark Mode: Matte Black & Slate Gray
 val CharcoalBgDark = Color(0xFF121316)
 val SlateSurfaceDark = Color(0xFF1E2026)
 val SlateAccentDark = Color(0xFFD4A373)
 val SlateSecondaryDark = Color(0xFF8E95A5)
 
-// Light Mode: Calm Café & Warm Cream
 val CafeBgLight = Color(0xFFF5EFE6)
 val CafeSurfaceLight = Color(0xFFFFFDF9)
 val CafeMocha = Color(0xFF8B5E3C)
