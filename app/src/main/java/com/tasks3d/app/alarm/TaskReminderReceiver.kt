@@ -12,12 +12,19 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.tasks3d.app.MainActivity
 import com.tasks3d.app.R
+import com.tasks3d.app.data.AppLanguage
+import com.tasks3d.app.data.TasksRepository
+import com.tasks3d.app.ui.theme.ArStrings
+import com.tasks3d.app.ui.theme.EnStrings
 
 class TaskReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        val repo = TasksRepository(context)
+        val strings = if (repo.getSavedLanguage() == AppLanguage.ENGLISH) EnStrings else ArStrings
+
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, 0L)
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: context.getString(R.string.app_name)
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: strings.appName
         val notes = intent.getStringExtra(EXTRA_NOTES).orEmpty()
         val isAlarm = intent.getBooleanExtra(EXTRA_IS_ALARM, false)
         val soundUriStr = intent.getStringExtra(EXTRA_SOUND_URI).orEmpty()
@@ -62,14 +69,14 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val builder = NotificationCompat.Builder(context, CHANNEL_NOTIF)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
-            .setContentText(if (notes.isNotBlank()) notes else context.getString(R.string.app_name))
+            .setContentText(if (notes.isNotBlank()) notes else strings.appName)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setSound(notifSound)
             .setVibrate(longArrayOf(0, 250, 150, 250))
             .setContentIntent(contentPending)
-            .addAction(android.R.drawable.checkbox_on_background, "Complete / تمت", completePending)
+            .addAction(android.R.drawable.checkbox_on_background, strings.markComplete, completePending)
 
         manager.notify(taskId.toInt(), builder.build())
     }

@@ -17,6 +17,10 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import com.tasks3d.app.R
+import com.tasks3d.app.data.AppLanguage
+import com.tasks3d.app.data.TasksRepository
+import com.tasks3d.app.ui.theme.ArStrings
+import com.tasks3d.app.ui.theme.EnStrings
 
 class AlarmSoundService : Service() {
 
@@ -31,8 +35,11 @@ class AlarmSoundService : Service() {
             return START_NOT_STICKY
         }
 
+        val repo = TasksRepository(this)
+        val strings = if (repo.getSavedLanguage() == AppLanguage.ENGLISH) EnStrings else ArStrings
+
         val taskId = intent?.getLongExtra(TaskReminderReceiver.EXTRA_TASK_ID, 0L) ?: 0L
-        val title = intent?.getStringExtra(TaskReminderReceiver.EXTRA_TITLE) ?: getString(R.string.app_name)
+        val title = intent?.getStringExtra(TaskReminderReceiver.EXTRA_TITLE) ?: strings.appName
         val notes = intent?.getStringExtra(TaskReminderReceiver.EXTRA_NOTES).orEmpty()
         val soundUriStr = intent?.getStringExtra(TaskReminderReceiver.EXTRA_SOUND_URI).orEmpty()
 
@@ -77,15 +84,15 @@ class AlarmSoundService : Service() {
         val notif = NotificationCompat.Builder(this, CHANNEL_SERVICE_ALARM)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
-            .setContentText(notes.ifBlank { getString(R.string.channel_alarm_name) })
+            .setContentText(notes.ifBlank { strings.alarmTitleHeader })
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
             .setAutoCancel(false)
             .setFullScreenIntent(fullScreenPending, true)
             .setContentIntent(fullScreenPending)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop / إيقاف", stopPending)
-            .addAction(android.R.drawable.checkbox_on_background, "Complete / تمت", completePending)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, strings.stopAlarm, stopPending)
+            .addAction(android.R.drawable.checkbox_on_background, strings.markComplete, completePending)
             .build()
 
         startForeground(NOTIF_ID, notif)
