@@ -25,6 +25,8 @@ class TasksRepository(private val context: Context) {
     fun observeStarredTasks(): Flow<List<TaskEntity>> = dao.observeStarredTasks()
     fun observeTrashTasks(): Flow<List<TaskEntity>> = dao.observeTrashTasks()
 
+    suspend fun getTaskById(taskId: Long): TaskEntity? = dao.getTaskById(taskId)
+
     suspend fun getOverdueTasks(): List<TaskEntity> = dao.getOverdueTasksOnce(System.currentTimeMillis())
 
     suspend fun purgeOldTrash() { dao.purgeOldTrash(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000) }

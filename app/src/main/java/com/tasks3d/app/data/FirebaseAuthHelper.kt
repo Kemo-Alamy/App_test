@@ -68,6 +68,15 @@ class FirebaseAuthHelper(private val context: Context) {
         AuthUserInfo(u.uid, u.displayName.orEmpty(), u.email.orEmpty(), true, true)
     }
 
+    suspend fun updateDisplayName(name: String) {
+        if (!isConfigured() || name.isBlank()) return
+        runCatching {
+            FirebaseAuth.getInstance().currentUser
+                ?.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build())
+                ?.await()
+        }
+    }
+
     fun signOut() {
         if (isConfigured()) FirebaseAuth.getInstance().signOut()
     }

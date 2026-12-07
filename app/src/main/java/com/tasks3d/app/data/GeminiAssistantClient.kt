@@ -93,7 +93,18 @@ object GeminiAssistantClient {
         }.getOrNull()
     }
 
-    private fun localSmartParse(text: String, userName: String, lang: AppLanguage): GeminiParsedResult {
+    private fun normalizeDigits(input: String): String {
+        val ar = "٠١٢٣٤٥٦٧٨٩"
+        val sb = StringBuilder(input.length)
+        for (ch in input) {
+            val idx = ar.indexOf(ch)
+            sb.append(if (idx >= 0) ('0' + idx) else ch)
+        }
+        return sb.toString()
+    }
+
+    private fun localSmartParse(rawText: String, userName: String, lang: AppLanguage): GeminiParsedResult {
+        val text = normalizeDigits(rawText)
         val lower = text.lowercase()
         if (text.length < 3 || lower in listOf("مرحبا", "اهلا", "hello", "hi", "ازيك", "عامل ايه")) {
             return GeminiParsedResult("clarify", reply = HumorEngine.greeting(userName, lang))
@@ -141,7 +152,8 @@ object GeminiAssistantClient {
         }
 
         val cleanTitle = text
-            .replace(Regex("حددلي مهمه|حدد لي مهمة|اضف مهمة|أضف مهمة|اسمها|تفاصيلها|مع منبه|بمنبه|بإشعار|باشعار|بكرة|بكرا|غداً|غدا|اليوم|النهارده|الساعة\\s*\\d{1,2}(:\\d{2})?|صباحاً|صباحا|مساءً|مساءا|يومياً|يوميا|أسبوعياً|اسبوعيا"), " ")
+            .replace(Regex("عايز أضيف|عايز اضيف|عاوز أضيف|عاوز اضيف|ضيفلي|ضيف لي|أضف لي|اضف لي|حددلي مهمة|حددلي مهمه|حدد لي مهمة|اضف مهمة|أضف مهمة|اعمل مهمة|اعملي مهمة|فكرني ب|فكرني|ذكرني ب|ذكرني|ممكن تضيف|مهمة اسمها|اسمها|تفاصيلها|مع منبه|بمنبه|بإشعار|باشعار|بكرة|بكرا|غداً|غدا|اليوم|النهارده|النهاردة|صباحاً|صباحا|مساءً|مساءا|يومياً|يوميا|أسبوعياً|اسبوعيا|شهرياً|شهريا|remind me to|remind me|add task"), " ")
+            .replace(Regex("(?:الساعة|ساعة|at)?\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|ص|م)?"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
             .ifBlank { text }
