@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +18,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -157,7 +162,7 @@ fun AuthScreen(
                         }
 
                         Button(
-                            enabled = !isLoading && email.isNotBlank() && password.length >= 6,
+                            enabled = !isLoading && (!isSignUp || name.isNotBlank()) && email.isNotBlank() && password.length >= 6,
                             onClick = {
                                 isLoading = true; errorMsg = null
                                 if (isSignUp) {
@@ -193,7 +198,7 @@ fun AuthScreen(
                             border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
                             modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) {
-                            Icon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary)
+                            GoogleGLogo(modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(10.dp))
                             Text(strings.continueWithGoogle, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                         }
@@ -201,5 +206,32 @@ fun AuthScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GoogleGLogo(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = size.minDimension * 0.22f
+        val inset = strokeWidth / 2f
+        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+        val topLeft = Offset(inset, inset)
+        // Red (top-left to top-right)
+        drawArc(Color(0xFFEA4335), startAngle = 205f, sweepAngle = 115f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Butt))
+        // Yellow (left)
+        drawArc(Color(0xFFFBBC05), startAngle = 140f, sweepAngle = 68f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Butt))
+        // Green (bottom)
+        drawArc(Color(0xFF34A853), startAngle = 45f, sweepAngle = 98f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Butt))
+        // Blue (right bottom)
+        drawArc(Color(0xFF4285F4), startAngle = -5f, sweepAngle = 55f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Butt))
+        // Blue horizontal bar
+        val cy = size.height / 2f
+        drawLine(
+            color = Color(0xFF4285F4),
+            start = Offset(size.width * 0.52f, cy),
+            end = Offset(size.width - inset * 0.3f, cy),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Butt
+        )
     }
 }
