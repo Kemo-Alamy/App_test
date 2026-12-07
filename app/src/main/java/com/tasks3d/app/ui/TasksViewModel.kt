@@ -182,7 +182,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     fun setLanguage(lang: AppLanguage) { _language.value = lang; repository.saveLanguage(lang) }
     fun setSortOption(option: SortOption) { _sortOption.value = option; repository.saveSortOption(option) }
     fun setSassyMode(enabled: Boolean) { _sassyMode.value = enabled; repository.saveSassyMode(enabled) }
-    fun saveGeminiProxyUrl(url: String) { BuildConfig.GEMINI_PROXY_URL = url.trim(); repository.saveGeminiProxyUrl(url) }
+    fun saveGeminiProxyUrl(url: String) { _proxyUrl.value = url.trim(); repository.saveGeminiProxyUrl(url) }
 
     fun swapTaskOrder(a: TaskEntity, b: TaskEntity) {
         viewModelScope.launch { _sortOption.value = SortOption.MY_ORDER; repository.saveSortOption(SortOption.MY_ORDER); repository.swapTaskOrder(a, b) }
