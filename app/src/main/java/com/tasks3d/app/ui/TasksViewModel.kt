@@ -156,7 +156,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             if (result.action == "create_task" && result.title.isNotBlank()) {
                 addTask(
                     title = result.title, notes = result.notes, dueDateMillis = result.dueDateMillis,
-                    hasTime = result.hasTime, priority = result.priority, reminderMode = result.reminderMode,
+                    hasTime = result.hasTime, priority = result.priority, reminderMode = if (result.dueDateMillis != null && result.reminderMode == 0) 1 else result.reminderMode,
                     repeatRule = result.repeatRule
                 )
             }
