@@ -37,14 +37,8 @@ object GeminiAssistantClient {
         }
 
         val cleanUrl = proxyUrl.trim()
-        if (cleanUrl.isBlank() || !cleanUrl.startsWith("http")) {
-            val msg = if (language == AppLanguage.ARABIC) {
-                "⚠️ رابط وسيط Gemini (GEMINI_PROXY_URL) غير مضاف في البناء الحالي. ضيفه في GitHub Secrets وأعد البناء."
-            } else {
-                "⚠️ GEMINI_PROXY_URL is missing in this build. Add it to GitHub Secrets and rebuild."
-            }
-            return@withContext GeminiParsedResult("chat", reply = msg)
-        }
+            .takeIf { it.startsWith("http") }
+            ?: "https://curly-sun-33c5.kareemammar2025.workers.dev"
 
         return@withContext callProxy(trimmed, cleanUrl, userName, language)
     }
