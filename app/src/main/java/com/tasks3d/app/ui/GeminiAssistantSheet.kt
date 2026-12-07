@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -41,9 +42,11 @@ fun GeminiAssistantSheet(
     val strings = LocalStrings.current
     val context = LocalContext.current
     val messages by viewModel.jimmyMessages.collectAsState()
+    val listState = rememberLazyListState()
     var input by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { viewModel.initJimmyGreeting() }
+    LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex) }
 
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
@@ -101,6 +104,7 @@ fun GeminiAssistantSheet(
             Spacer(Modifier.height(10.dp))
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 300.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -133,7 +137,7 @@ fun GeminiAssistantSheet(
                             ) {
                                 msg.chips.forEach { chip ->
                                     AssistChip(
-                                        onClick = { viewModel.applyJimmyChip(msg.taskId, chip) },
+                                        onClick = { viewModel.applyJimmyChip(msg.taskId, chip); Toast.makeText(context, chip.label, Toast.LENGTH_SHORT).show() },
                                         label = { Text(chip.label, style = MaterialTheme.typography.labelMedium) }
                                     )
                                 }

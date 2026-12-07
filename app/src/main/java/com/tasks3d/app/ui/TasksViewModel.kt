@@ -206,7 +206,16 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             val lang = _language.value
             val cal = java.util.Calendar.getInstance()
             val updated = when (chip.type) {
-                "reminder" -> task.copy(reminderMode = chip.value)
+                "reminder" -> {
+                    val ensuredDue = if (chip.value > 0 && task.dueDateMillis == null) {
+                        cal.apply { add(java.util.Calendar.HOUR_OF_DAY, 1) }.timeInMillis
+                    } else task.dueDateMillis
+                    task.copy(
+                        reminderMode = chip.value,
+                        dueDateMillis = ensuredDue,
+                        hasTime = task.hasTime || ensuredDue != null
+                    )
+                }
                 "time" -> {
                     when (chip.value) {
                         1 -> cal.add(java.util.Calendar.HOUR_OF_DAY, 1)
@@ -223,7 +232,9 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             }
             repository.updateTask(updated)
             val confirm = if (lang == AppLanguage.ARABIC) "تمام! ظبطت «${task.title}» على: ${chip.label} ✅" else "Done! Updated «${task.title}» to: ${chip.label} ✅"
-            _jimmyMessages.value = _jimmyMessages.value + ChatMessage(false, confirm)
+            _jimmyMessages.value = _jimmyMessages.value.map { msg ->
+                if (msg.taskId == taskId) msg.copy(chips = msg.chips.filterNot { it.type == chip.type }) else msg
+            } + ChatMessage(false, confirm)
         }
     }
 
