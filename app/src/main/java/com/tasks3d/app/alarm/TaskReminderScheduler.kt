@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.tasks3d.app.MainActivity
 import com.tasks3d.app.data.TaskEntity
 
 class TaskReminderScheduler(private val context: Context) {
@@ -12,9 +13,11 @@ class TaskReminderScheduler(private val context: Context) {
 
     fun schedule(task: TaskEntity) {
         cancel(task.id)
-        val triggerAt = task.dueDateMillis ?: return
+        val rawTrigger = task.dueDateMillis ?: return
         if (task.reminderMode == 0 || task.isCompleted || task.deletedAt != null) return
-        if (triggerAt <= System.currentTimeMillis()) return
+        val now = System.currentTimeMillis()
+        if (rawTrigger <= now - 60_000L) return
+        val triggerAt = maxOf(rawTrigger, now + 1500L)
 
         val pending = PendingIntent.getBroadcast(
             context, task.id.toInt(),
@@ -27,6 +30,16 @@ class TaskReminderScheduler(private val context: Context) {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+        if (task.reminderMode == 2) {
+            val showIntent = PendingIntent.getActivity(
+                context, task.id.toInt(),
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pending)
+            return
+        }
 
         val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) alarmManager.canScheduleExactAlarms() else true
         if (canExact) alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)

@@ -16,6 +16,7 @@ import com.tasks3d.app.data.AppLanguage
 import com.tasks3d.app.data.TasksRepository
 import com.tasks3d.app.ui.theme.ArStrings
 import com.tasks3d.app.ui.theme.EnStrings
+import com.tasks3d.app.ui.theme.HumorEngine
 
 class TaskReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -43,7 +44,24 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val builder = NotificationCompat.Builder(context, CHANNEL_NOTIF)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
-            .setContentText(if (notes.isNotBlank()) notes else strings.appName)
+            .setContentText(
+                if (repo.getSassyMode()) {
+                    val joke = HumorEngine.notificationJoke(title, repo.getUserName(), repo.getSavedLanguage())
+                    if (notes.isNotBlank()) "$joke\n$notes" else joke
+                } else {
+                    if (notes.isNotBlank()) notes else strings.appName
+                }
+            )
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    if (repo.getSassyMode()) {
+                        val joke = HumorEngine.notificationJoke(title, repo.getUserName(), repo.getSavedLanguage())
+                        if (notes.isNotBlank()) "$joke\n$notes" else joke
+                    } else {
+                        if (notes.isNotBlank()) notes else strings.appName
+                    }
+                )
+            )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
