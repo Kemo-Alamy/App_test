@@ -382,18 +382,63 @@ fun TasksScreen(viewModel: TasksViewModel) {
 
 @Composable
 private fun FocusTimerDialog(onDismiss: () -> Unit) {
-    val strings = LocalStrings.current; var secondsLeft by remember { mutableIntStateOf(25 * 60) }; var isRunning by remember { mutableStateOf(false) }
-    LaunchedEffect(isRunning) { while (isRunning && secondsLeft > 0) { delay(1000L); secondsLeft-- }; if (secondsLeft == 0) isRunning = false }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(strings.focusTimerTitle) }, text = {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(String.format("%02d:%02d", secondsLeft / 60, secondsLeft % 60), fontSize = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { isRunning = !isRunning }) { Text(if (isRunning) strings.pauseFocus else strings.startFocus) }
-                OutlinedButton(onClick = { isRunning = false; secondsLeft = 25 * 60 }) { Text(strings.resetFocus) }
-            }
+    val strings = LocalStrings.current
+    var selectedMinutes by remember { mutableIntStateOf(25) }
+    var secondsLeft by remember { mutableIntStateOf(25 * 60) }
+    var isRunning by remember { mutableStateOf(false) }
+    LaunchedEffect(isRunning) {
+        while (isRunning && secondsLeft > 0) {
+            delay(1000L)
+            secondsLeft--
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text(strings.ok) } })
+        if (secondsLeft == 0) isRunning = false
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.focusTimerTitle) },
+        text = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    String.format("%02d:%02d", secondsLeft / 60, secondsLeft % 60),
+                    fontSize = 42.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalIconButton(
+                        enabled = !isRunning && selectedMinutes > 1,
+                        onClick = { selectedMinutes = (selectedMinutes - 5).coerceAtLeast(1); secondsLeft = selectedMinutes * 60 }
+                    ) { Text("-5", fontWeight = FontWeight.Bold) }
+                    listOf(10, 25, 45, 60).forEach { mins ->
+                        FilterChip(
+                            selected = selectedMinutes == mins,
+                            enabled = !isRunning,
+                            onClick = { selectedMinutes = mins; secondsLeft = mins * 60 },
+                            label = { Text("${mins}m") }
+                        )
+                    }
+                    FilledTonalIconButton(
+                        enabled = !isRunning && selectedMinutes < 180,
+                        onClick = { selectedMinutes = (selectedMinutes + 5).coerceAtMost(180); secondsLeft = selectedMinutes * 60 }
+                    ) { Text("+5", fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { isRunning = !isRunning }) {
+                        Text(if (isRunning) strings.pauseFocus else strings.startFocus)
+                    }
+                    OutlinedButton(onClick = { isRunning = false; secondsLeft = selectedMinutes * 60 }) {
+                        Text(strings.resetFocus)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(strings.ok) } }
+    )
 }
 
 @Composable

@@ -13,7 +13,8 @@ import kotlinx.coroutines.launch
 
 const val STARRED_LIST_ID = -100L
 data class TaskWithSubtasks(val task: TaskEntity, val subtasks: List<TaskEntity>)
-data class ChatMessage(val isUser: Boolean, val text: String)
+data class JimmyActionChip(val label: String, val type: String, val value: Int)
+data class ChatMessage(val isUser: Boolean, val text: String, val taskId: Long? = null, val chips: List<JimmyActionChip> = emptyList())
 
 data class TasksUiState(
     val lists: List<TaskListEntity> = emptyList(),
@@ -151,17 +152,78 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         if (text.isBlank()) return
         _jimmyMessages.value = _jimmyMessages.value + ChatMessage(true, text.trim())
         viewModelScope.launch {
+            val lang = _language.value
             val activeName = _userName.value.ifBlank { _authUser.value.name }
-            val result = GeminiAssistantClient.processCommand(text, BuildConfig.GEMINI_PROXY_URL, activeName, _language.value)
+            val result = GeminiAssistantClient.processCommand(text, BuildConfig.GEMINI_PROXY_URL, activeName, lang)
+            var createdTaskId: Long? = null
+            val chips = mutableListOf<JimmyActionChip>()
+
             if (result.action == "create_task" && result.title.isNotBlank()) {
-                addTask(
-                    title = result.title, notes = result.notes, dueDateMillis = result.dueDateMillis,
-                    hasTime = result.hasTime, priority = result.priority, reminderMode = if (result.dueDateMillis != null && result.reminderMode == 0) 1 else result.reminderMode,
-                    repeatRule = result.repeatRule
+                val fallback = listsFlow.value.firstOrNull()?.id
+                val listId = when { _selectedListId.value > 0L -> _selectedListId.value; fallback != null -> fallback; else -> 1L }
+                val star = (_selectedListId.value == STARRED_LIST_ID)
+                val initialReminder = if (result.dueDateMillis != null && result.reminderMode == 0) 1 else result.reminderMode
+                createdTaskId = repository.addTask(
+                    listId = listId, title = result.title, notes = result.notes,
+                    dueDateMillis = result.dueDateMillis, hasTime = result.hasTime, isStarred = star,
+                    priority = result.priority, reminderMode = initialReminder, repeatRule = result.repeatRule
                 )
+                if (result.dueDateMillis == null) {
+                    if (lang == AppLanguage.ARABIC) {
+                        chips += JimmyActionChip("⏱️ بعد ساعة", "time", 1)
+                        chips += JimmyActionChip("🌆 النهارده 6 م", "time", 2)
+                        chips += JimmyActionChip("☀️ بكرة 9 ص", "time", 3)
+                    } else {
+                        chips += JimmyActionChip("⏱️ In 1h", "time", 1)
+                        chips += JimmyActionChip("🌆 Today 6 PM", "time", 2)
+                        chips += JimmyActionChip("☀️ Tomorrow 9 AM", "time", 3)
+                    }
+                }
+                if (lang == AppLanguage.ARABIC) {
+                    chips += JimmyActionChip("🔔 إشعار", "reminder", 1)
+                    chips += JimmyActionChip("⏰ منبه", "reminder", 2)
+                    chips += JimmyActionChip("🔕 بدون", "reminder", 0)
+                } else {
+                    chips += JimmyActionChip("🔔 Notify", "reminder", 1)
+                    chips += JimmyActionChip("⏰ Alarm", "reminder", 2)
+                    chips += JimmyActionChip("🔕 Silent", "reminder", 0)
+                }
             }
-            val replyText = result.reply.ifBlank { HumorEngine.clarifyJoke(activeName, _language.value) }
-            _jimmyMessages.value = _jimmyMessages.value + ChatMessage(false, replyText)
+
+            val baseReply = result.reply.ifBlank { HumorEngine.clarifyJoke(activeName, lang) }
+            val replyText = if (createdTaskId != null && chips.isNotEmpty()) {
+                val hint = if (lang == AppLanguage.ARABIC) "\nاختر نوع التنبيه أو الميعاد من هنا 👇" else "\nPick reminder or time below 👇"
+                baseReply + hint
+            } else baseReply
+
+            _jimmyMessages.value = _jimmyMessages.value + ChatMessage(false, replyText, createdTaskId, chips)
+        }
+    }
+
+    fun applyJimmyChip(taskId: Long, chip: JimmyActionChip) {
+        viewModelScope.launch {
+            val task = repository.getTaskById(taskId) ?: return@launch
+            val lang = _language.value
+            val cal = java.util.Calendar.getInstance()
+            val updated = when (chip.type) {
+                "reminder" -> task.copy(reminderMode = chip.value)
+                "time" -> {
+                    when (chip.value) {
+                        1 -> cal.add(java.util.Calendar.HOUR_OF_DAY, 1)
+                        2 -> { cal.set(java.util.Calendar.HOUR_OF_DAY, 18); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0) }
+                        else -> { cal.add(java.util.Calendar.DAY_OF_YEAR, 1); cal.set(java.util.Calendar.HOUR_OF_DAY, 9); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0) }
+                    }
+                    task.copy(
+                        dueDateMillis = cal.timeInMillis,
+                        hasTime = true,
+                        reminderMode = if (task.reminderMode == 0) 1 else task.reminderMode
+                    )
+                }
+                else -> task
+            }
+            repository.updateTask(updated)
+            val confirm = if (lang == AppLanguage.ARABIC) "تمام! ظبطت «${task.title}» على: ${chip.label} ✅" else "Done! Updated «${task.title}» to: ${chip.label} ✅"
+            _jimmyMessages.value = _jimmyMessages.value + ChatMessage(false, confirm)
         }
     }
 
@@ -181,6 +243,14 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleTheme() { val next = !_isDarkTheme.value; _isDarkTheme.value = next; repository.saveDarkTheme(next) }
     fun setLanguage(lang: AppLanguage) { _language.value = lang; repository.saveLanguage(lang) }
     fun setSortOption(option: SortOption) { _sortOption.value = option; repository.saveSortOption(option) }
+    fun updateDisplayName(name: String) {
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        _userName.value = clean
+        repository.saveUserName(clean)
+        viewModelScope.launch { repository.authHelper.updateDisplayName(clean) }
+    }
+
     fun setSassyMode(enabled: Boolean) { _sassyMode.value = enabled; repository.saveSassyMode(enabled) }
     fun saveGeminiProxyUrl(url: String) { _proxyUrl.value = url.trim(); repository.saveGeminiProxyUrl(url) }
 
@@ -271,7 +341,14 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     fun signInWithGoogleToken(idToken: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {
             val res = repository.authHelper.signInWithGoogleToken(idToken)
-            res.onSuccess { _authUser.value = it; _userName.value = it.name; repository.saveUserName(it.name); onResult(null) }.onFailure { onResult(it.localizedMessage) }
+            res.onSuccess {
+                _authUser.value = it
+                if (_userName.value.isBlank() && it.name.isNotBlank()) {
+                    _userName.value = it.name
+                    repository.saveUserName(it.name)
+                }
+                onResult(null)
+            }.onFailure { onResult(it.localizedMessage) }
         }
     }
 

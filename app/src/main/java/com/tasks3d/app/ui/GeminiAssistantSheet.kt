@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +31,7 @@ import androidx.core.content.ContextCompat
 import com.tasks3d.app.data.AppLanguage
 import com.tasks3d.app.ui.theme.LocalStrings
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GeminiAssistantSheet(
     viewModel: TasksViewModel,
@@ -103,7 +105,10 @@ fun GeminiAssistantSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(messages) { msg ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (msg.isUser) Arrangement.End else Arrangement.Start) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = if (msg.isUser) Alignment.End else Alignment.Start
+                    ) {
                         Box(
                             modifier = Modifier
                                 .widthIn(max = 280.dp)
@@ -118,6 +123,21 @@ fun GeminiAssistantSheet(
                                 color = if (msg.isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyMedium
                             )
+                        }
+                        if (!msg.isUser && msg.taskId != null && msg.chips.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.widthIn(max = 300.dp)
+                            ) {
+                                msg.chips.forEach { chip ->
+                                    AssistChip(
+                                        onClick = { viewModel.applyJimmyChip(msg.taskId, chip) },
+                                        label = { Text(chip.label, style = MaterialTheme.typography.labelMedium) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

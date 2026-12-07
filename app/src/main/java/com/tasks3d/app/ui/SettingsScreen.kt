@@ -77,7 +77,7 @@ fun SettingsScreen(
                     Text(strings.accountTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(8.dp))
                     if (state.authUser.isSignedIn) {
-                        Text("${strings.signedInAs}: ${state.authUser.name.ifBlank { state.authUser.email }}", style = MaterialTheme.typography.bodyLarge)
+                        Text("${strings.signedInAs}: ${state.userName.ifBlank { state.authUser.name.ifBlank { state.authUser.email } }}", style = MaterialTheme.typography.bodyLarge)
                         if (state.authUser.email.isNotBlank()) Text(state.authUser.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = { viewModel.signOut() }) { Text(strings.signOut) }
@@ -86,6 +86,28 @@ fun SettingsScreen(
                             Icon(Icons.Rounded.AccountCircle, null)
                             Spacer(Modifier.width(8.dp))
                             Text(strings.guestMode)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    var nameInput by remember(state.userName) { mutableStateOf(state.userName) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = nameInput,
+                            onValueChange = { nameInput = it },
+                            label = { Text(strings.nameOptionalHint) },
+                            leadingIcon = { Icon(Icons.Rounded.Person, null) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            enabled = nameInput.isNotBlank() && nameInput.trim() != state.userName,
+                            onClick = {
+                                viewModel.updateDisplayName(nameInput)
+                                Toast.makeText(context, strings.save, Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text(strings.save)
                         }
                     }
                 }
