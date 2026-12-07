@@ -5,30 +5,45 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
+val geminiProxyUrl: String = System.getenv("GEMINI_PROXY_URL")
+    ?: (project.findProperty("GEMINI_PROXY_URL") as String?)
+    ?: ""
+
 android {
     namespace = "com.tasks3d.app"
     compileSdk = 35
+
+    signingConfigs {
+        create("fixed") {
+            storeFile = file("tasks3d-fixed.jks")
+            storePassword = "tasks3d2026"
+            keyAlias = "tasks3dkey"
+            keyPassword = "tasks3d2026"
+        }
+    }
 
     defaultConfig {
         applicationId = "com.tasks3d.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "4.1.0"
+        versionCode = 8
+        versionName = "6.0.0"
 
+        buildConfigField("String", "GEMINI_PROXY_URL", "\"${geminiProxyUrl}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        vectorDrawables {
-            useSupportLibrary = true
-        }
+        vectorDrawables { useSupportLibrary = true }
     }
 
     buildTypes {
+        debug { signingConfig = signingConfigs.getByName("fixed") }
         release {
+            signingConfig = signingConfigs.getByName("fixed")
             isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
@@ -37,19 +52,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
+    kotlinOptions { jvmTarget = "17" }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
+    packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 
 dependencies {
@@ -69,8 +78,10 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
 
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation(platform("com.google.firebase:firebase-bom:33.6.0"))
+    implementation("com.google.firebase:firebase-auth-ktx")
+    implementation("com.google.firebase:firebase-firestore-ktx")
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
