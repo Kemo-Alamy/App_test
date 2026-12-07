@@ -27,10 +27,20 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Verify Proxy Secret
+        env:
+          GEMINI_PROXY_URL: ${{ secrets.GEMINI_PROXY_URL }}
+        run: |
+          if [ -n "$GEMINI_PROXY_URL" ]; then
+            echo "GEMINI_PROXY_URL is configured (length=${#GEMINI_PROXY_URL})"
+          else
+            echo "WARNING: GEMINI_PROXY_URL is EMPTY!"
+          fi
+
       - name: Build Debug APK (Fixed Signature)
         env:
           GEMINI_PROXY_URL: ${{ secrets.GEMINI_PROXY_URL }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon --no-build-cache -PGEMINI_PROXY_URL="${GEMINI_PROXY_URL}"
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
