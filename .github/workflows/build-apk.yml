@@ -9,7 +9,7 @@ on:
 
 jobs:
   build:
-    name: Build Debug APK
+    name: Build Signed APK
     runs-on: ubuntu-latest
 
     steps:
@@ -27,7 +27,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
+      - name: Build Debug APK (Fixed Signature)
+        env:
+          GEMINI_PROXY_URL: ${{ secrets.GEMINI_PROXY_URL }}
         run: gradle assembleDebug --no-daemon
 
       - name: Upload Debug APK
