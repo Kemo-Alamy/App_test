@@ -107,7 +107,7 @@ object GeminiAssistantClient {
         }
 
         var hasTime = false
-        val hourMatch = Regex("(\d{1,2})(?::(\d{2}))?").find(text)
+        val hourMatch = Regex("\\d").find(text)
         if (hourMatch != null && ("الساعة" in text || "ساعة" in text || "pm" in lower || "am" in lower || "مساء" in text || "صباح" in text || ":" in hourMatch.value)) {
             var h = hourMatch.groupValues[1].toIntOrNull() ?: 9
             val m = hourMatch.groupValues[2].toIntOrNull() ?: 0
@@ -138,8 +138,8 @@ object GeminiAssistantClient {
         }
 
         val cleanTitle = text
-            .replace(Regex("حددلي مهمه|حدد لي مهمة|اضف مهمة|أضف مهمة|اسمها|تفاصيلها|مع منبه|بمنبه|بإشعار|باشعار|بكرة|بكرا|غداً|غدا|اليوم|النهارده|الساعة\s*\d{1,2}(:\d{2})?|صباحاً|صباحا|مساءً|مساءا|يومياً|يوميا|أسبوعياً|اسبوعيا"), " ")
-            .replace(Regex("\s+"), " ")
+            .replace(Regex("حددلي مهمه|حدد لي مهمة|اضف مهمة|أضف مهمة|اسمها|تفاصيلها|مع منبه|بمنبه|بإشعار|باشعار|بكرة|بكرا|غداً|غدا|اليوم|النهارده|الساعة\\s*\\d{1,2}(:\\d{2})?|صباحاً|صباحا|مساءً|مساءا|يومياً|يوميا|أسبوعياً|اسبوعيا"), " ")
+            .replace(Regex("\\s+"), " ")
             .trim()
             .ifBlank { text }
 
