@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                 LocalStrings provides appStrings
             ) {
                 Tasks3DTheme(darkTheme = state.isDarkTheme) {
-                    TasksScreen(viewModel = viewModel)
+                    TasksScreen(viewModel = viewModel, openAddOnStart = intent.getBooleanExtra("open_add_task", false))
                 }
             }
         }
