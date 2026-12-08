@@ -12,25 +12,27 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingBottom="8dp">
+        android:paddingBottom="10dp">
         <TextView
             android:id="@+id/widget_list_name"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:gravity="start"
+            android:textAlignment="viewStart"
             android:text="Tasks ▾"
-            android:textColor="#E2E8F0"
-            android:textSize="16sp"
+            android:textColor="#F1F5F9"
+            android:textSize="18sp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/widget_add_btn"
-            android:layout_width="44dp"
-            android:layout_height="32dp"
+            android:layout_width="48dp"
+            android:layout_height="34dp"
             android:background="@drawable/widget_add_pill"
             android:gravity="center"
             android:text="+"
             android:textColor="#0F172A"
-            android:textSize="20sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -39,9 +41,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingTop="16dp"
+        android:gravity="start"
         android:text="@string/widget_desc"
         android:textColor="#94A3B8"
-        android:textSize="13sp"
+        android:textSize="14sp"
         android:visibility="gone" />
     
         <LinearLayout
@@ -49,38 +52,45 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
+            android:gravity="start|center_vertical"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
             <TextView
                 android:id="@+id/widget_check_0"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:gravity="center"
                 android:text="○"
                 android:textColor="#9AA7B2"
-                android:textSize="20sp" />
+                android:textSize="24sp" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
+                android:gravity="start"
                 android:orientation="vertical">
                 <TextView
                     android:id="@+id/widget_title_0"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#F1F5F9"
-                    android:textSize="14sp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
+                    android:textColor="#F8FAFC"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
                     android:maxLines="1"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_0"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
@@ -89,38 +99,45 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
+            android:gravity="start|center_vertical"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
             <TextView
                 android:id="@+id/widget_check_1"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:gravity="center"
                 android:text="○"
                 android:textColor="#9AA7B2"
-                android:textSize="20sp" />
+                android:textSize="24sp" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
+                android:gravity="start"
                 android:orientation="vertical">
                 <TextView
                     android:id="@+id/widget_title_1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#F1F5F9"
-                    android:textSize="14sp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
+                    android:textColor="#F8FAFC"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
                     android:maxLines="1"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
@@ -129,38 +146,45 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
+            android:gravity="start|center_vertical"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
             <TextView
                 android:id="@+id/widget_check_2"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:gravity="center"
                 android:text="○"
                 android:textColor="#9AA7B2"
-                android:textSize="20sp" />
+                android:textSize="24sp" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
+                android:gravity="start"
                 android:orientation="vertical">
                 <TextView
                     android:id="@+id/widget_title_2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#F1F5F9"
-                    android:textSize="14sp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
+                    android:textColor="#F8FAFC"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
                     android:maxLines="1"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
@@ -169,38 +193,45 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
+            android:gravity="start|center_vertical"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
             <TextView
                 android:id="@+id/widget_check_3"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:gravity="center"
                 android:text="○"
                 android:textColor="#9AA7B2"
-                android:textSize="20sp" />
+                android:textSize="24sp" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
+                android:gravity="start"
                 android:orientation="vertical">
                 <TextView
                     android:id="@+id/widget_title_3"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#F1F5F9"
-                    android:textSize="14sp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
+                    android:textColor="#F8FAFC"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
                     android:maxLines="1"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_3"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
@@ -209,38 +240,45 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
+            android:gravity="start|center_vertical"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
             <TextView
                 android:id="@+id/widget_check_4"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:gravity="center"
                 android:text="○"
                 android:textColor="#9AA7B2"
-                android:textSize="20sp" />
+                android:textSize="24sp" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
+                android:gravity="start"
                 android:orientation="vertical">
                 <TextView
                     android:id="@+id/widget_title_4"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#F1F5F9"
-                    android:textSize="14sp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
+                    android:textColor="#F8FAFC"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
                     android:maxLines="1"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_4"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="start"
+                    android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
