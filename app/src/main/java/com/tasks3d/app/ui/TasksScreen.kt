@@ -55,7 +55,7 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TasksScreen(viewModel: TasksViewModel) {
+fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
@@ -63,7 +63,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
     val context = LocalContext.current
 
     var currentPage by remember { mutableStateOf("home") } // "home", "settings", "auth"
-    var showCreateSheet by remember { mutableStateOf(false) }
+    var showCreateSheet by remember { mutableStateOf(openAddOnStart) }
     var showJimmySheet by remember { mutableStateOf(false) }
     var editingTaskId by remember { mutableStateOf<Long?>(null) }
     var showNewListDialog by remember { mutableStateOf(false) }
@@ -384,6 +384,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
 private fun FocusTimerDialog(onDismiss: () -> Unit) {
     val strings = LocalStrings.current
     var selectedMinutes by remember { mutableIntStateOf(25) }
+    var minuteText by remember { mutableStateOf("25") }
     var secondsLeft by remember { mutableIntStateOf(25 * 60) }
     var isRunning by remember { mutableStateOf(false) }
     LaunchedEffect(isRunning) {
@@ -392,6 +393,12 @@ private fun FocusTimerDialog(onDismiss: () -> Unit) {
             secondsLeft--
         }
         if (secondsLeft == 0) isRunning = false
+    }
+    fun setMinutes(m: Int) {
+        val clamped = m.coerceIn(1, 180)
+        selectedMinutes = clamped
+        minuteText = clamped.toString()
+        secondsLeft = clamped * 60
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -409,22 +416,35 @@ private fun FocusTimerDialog(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilledTonalIconButton(
-                        enabled = !isRunning && selectedMinutes > 1,
-                        onClick = { selectedMinutes = (selectedMinutes - 5).coerceAtLeast(1); secondsLeft = selectedMinutes * 60 }
-                    ) { Text("-5", fontWeight = FontWeight.Bold) }
-                    listOf(10, 25, 45, 60).forEach { mins ->
+                    FilledTonalIconButton(enabled = !isRunning && selectedMinutes > 1, onClick = { setMinutes(selectedMinutes - 1) }) {
+                        Text("-1", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedTextField(
+                        value = minuteText,
+                        enabled = !isRunning,
+                        onValueChange = { v ->
+                            val digits = v.filter { it.isDigit() }.take(3)
+                            minuteText = digits
+                            digits.toIntOrNull()?.let { if (it in 1..180) { selectedMinutes = it; secondsLeft = it * 60 } }
+                        },
+                        singleLine = true,
+                        modifier = Modifier.width(86.dp),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    )
+                    FilledTonalIconButton(enabled = !isRunning && selectedMinutes < 180, onClick = { setMinutes(selectedMinutes + 1) }) {
+                        Text("+1", fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(5, 10, 15, 25, 45, 60).forEach { mins ->
                         FilterChip(
                             selected = selectedMinutes == mins,
                             enabled = !isRunning,
-                            onClick = { selectedMinutes = mins; secondsLeft = mins * 60 },
+                            onClick = { setMinutes(mins) },
                             label = { Text("${mins}m") }
                         )
                     }
-                    FilledTonalIconButton(
-                        enabled = !isRunning && selectedMinutes < 180,
-                        onClick = { selectedMinutes = (selectedMinutes + 5).coerceAtMost(180); secondsLeft = selectedMinutes * 60 }
-                    ) { Text("+5", fontWeight = FontWeight.Bold) }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

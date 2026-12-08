@@ -207,12 +207,29 @@ fun TaskDetailSheet(
     if (showTimePicker && dueMillis != null) {
         val currentCal = Calendar.getInstance().apply { timeInMillis = dueMillis!! }
         val timePickerState = rememberTimePickerState(if (hasTime) currentCal.get(Calendar.HOUR_OF_DAY) else 9, if (hasTime) currentCal.get(Calendar.MINUTE) else 0, false)
-        AlertDialog(onDismissRequest = { showTimePicker = false }, confirmButton = {
-            TextButton(onClick = {
-                val cal = Calendar.getInstance().apply { timeInMillis = dueMillis!!; set(Calendar.HOUR_OF_DAY, timePickerState.hour); set(Calendar.MINUTE, timePickerState.minute); set(Calendar.SECOND, 0) }
-                dueMillis = cal.timeInMillis; hasTime = true; showTimePicker = false
-            }) { Text(strings.save) }
-        }, dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text(strings.cancel) } }, text = { TimePicker(state = timePickerState) })
+        var useKeyboardInput by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(strings.addDateTime, style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = { useKeyboardInput = !useKeyboardInput }) {
+                        Icon(if (useKeyboardInput) Icons.Rounded.Schedule else Icons.Rounded.Keyboard, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cal = Calendar.getInstance().apply { timeInMillis = dueMillis!!; set(Calendar.HOUR_OF_DAY, timePickerState.hour); set(Calendar.MINUTE, timePickerState.minute); set(Calendar.SECOND, 0) }
+                    dueMillis = cal.timeInMillis; hasTime = true; showTimePicker = false
+                }) { Text(strings.save) }
+            },
+            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text(strings.cancel) } },
+            text = {
+                if (useKeyboardInput) TimeInput(state = timePickerState)
+                else TimePicker(state = timePickerState)
+            }
+        )
     }
 }
 

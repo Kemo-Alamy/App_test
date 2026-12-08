@@ -62,6 +62,9 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     private val _jimmyMessages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val jimmyMessages: StateFlow<List<ChatMessage>> = _jimmyMessages.asStateFlow()
 
+    private val _isJimmyThinking = MutableStateFlow(false)
+    val isJimmyThinking: StateFlow<Boolean> = _isJimmyThinking.asStateFlow()
+
     private val _snackbarEvents = MutableSharedFlow<SnackbarEvent>()
     val snackbarEvents = _snackbarEvents.asSharedFlow()
 
@@ -149,54 +152,78 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun askJimmy(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || _isJimmyThinking.value) return
+        _isJimmyThinking.value = true
         _jimmyMessages.value = _jimmyMessages.value + ChatMessage(true, text.trim())
         viewModelScope.launch {
-            val lang = _language.value
-            val activeName = _userName.value.ifBlank { _authUser.value.name }
-            val result = GeminiAssistantClient.processCommand(text, BuildConfig.GEMINI_PROXY_URL, activeName, lang)
-            var createdTaskId: Long? = null
-            val chips = mutableListOf<JimmyActionChip>()
+            try {
+                val lang = _language.value
+                val activeName = _userName.value.ifBlank { _authUser.value.name }
+                val result = GeminiAssistantClient.processCommand(text, BuildConfig.GEMINI_PROXY_URL, activeName, lang)
+                var createdTaskId: Long? = null
+                val chips = mutableListOf<JimmyActionChip>()
 
-            if (result.action == "create_task" && result.title.isNotBlank()) {
-                val fallback = listsFlow.value.firstOrNull()?.id
-                val listId = when { _selectedListId.value > 0L -> _selectedListId.value; fallback != null -> fallback; else -> 1L }
-                val star = (_selectedListId.value == STARRED_LIST_ID)
-                val initialReminder = if (result.dueDateMillis != null && result.reminderMode == 0) 1 else result.reminderMode
-                createdTaskId = repository.addTask(
-                    listId = listId, title = result.title, notes = result.notes,
-                    dueDateMillis = result.dueDateMillis, hasTime = result.hasTime, isStarred = star,
-                    priority = result.priority, reminderMode = initialReminder, repeatRule = result.repeatRule
-                )
-                if (result.dueDateMillis == null) {
+                if (result.action == "create_task" && result.title.isNotBlank()) {
+                    val fallback = listsFlow.value.firstOrNull()?.id
+                    val listId = when { _selectedListId.value > 0L -> _selectedListId.value; fallback != null -> fallback; else -> 1L }
+                    val star = (_selectedListId.value == STARRED_LIST_ID)
+                    val initialReminder = if (result.dueDateMillis != null && result.reminderMode == 0) 1 else result.reminderMode
+                    createdTaskId = repository.addTask(
+                        listId = listId, title = result.title, notes = result.notes,
+                        dueDateMillis = result.dueDateMillis, hasTime = result.hasTime, isStarred = star,
+                        priority = result.priority, reminderMode = initialReminder, repeatRule = result.repeatRule
+                    )
+                    if (result.dueDateMillis == null) {
+                        if (lang == AppLanguage.ARABIC) {
+                            chips += JimmyActionChip("⏱️ بعد ساعة", "time", 1)
+                            chips += JimmyActionChip("🌆 النهارده 6 م", "time", 2)
+                            chips += JimmyActionChip("☀️ بكرة 9 ص", "time", 3)
+                        } else {
+                            chips += JimmyActionChip("⏱️ In 1h", "time", 1)
+                            chips += JimmyActionChip("🌆 Today 6 PM", "time", 2)
+                            chips += JimmyActionChip("☀️ Tomorrow 9 AM", "time", 3)
+                        }
+                    } else if (result.hasTime) {
+                        if (lang == AppLanguage.ARABIC) {
+                            chips += JimmyActionChip("☀️ صباحاً", "ampm", 0)
+                            chips += JimmyActionChip("🌙 مساءً", "ampm", 1)
+                        } else {
+                            chips += JimmyActionChip("☀️ AM", "ampm", 0)
+                            chips += JimmyActionChip("🌙 PM", "ampm", 1)
+                        }
+                    }
+                    if (result.repeatRule == 0) {
+                        if (lang == AppLanguage.ARABIC) {
+                            chips += JimmyActionChip("🔁 يومياً", "repeat", 1)
+                            chips += JimmyActionChip("📅 أسبوعياً", "repeat", 2)
+                            chips += JimmyActionChip("🗓️ أيام محددة", "repeat", 4)
+                        } else {
+                            chips += JimmyActionChip("🔁 Daily", "repeat", 1)
+                            chips += JimmyActionChip("📅 Weekly", "repeat", 2)
+                            chips += JimmyActionChip("🗓️ Custom days", "repeat", 4)
+                        }
+                    }
                     if (lang == AppLanguage.ARABIC) {
-                        chips += JimmyActionChip("⏱️ بعد ساعة", "time", 1)
-                        chips += JimmyActionChip("🌆 النهارده 6 م", "time", 2)
-                        chips += JimmyActionChip("☀️ بكرة 9 ص", "time", 3)
+                        chips += JimmyActionChip("🔔 إشعار", "reminder", 1)
+                        chips += JimmyActionChip("⏰ منبه", "reminder", 2)
+                        chips += JimmyActionChip("🔕 بدون", "reminder", 0)
                     } else {
-                        chips += JimmyActionChip("⏱️ In 1h", "time", 1)
-                        chips += JimmyActionChip("🌆 Today 6 PM", "time", 2)
-                        chips += JimmyActionChip("☀️ Tomorrow 9 AM", "time", 3)
+                        chips += JimmyActionChip("🔔 Notify", "reminder", 1)
+                        chips += JimmyActionChip("⏰ Alarm", "reminder", 2)
+                        chips += JimmyActionChip("🔕 Silent", "reminder", 0)
                     }
                 }
-                if (lang == AppLanguage.ARABIC) {
-                    chips += JimmyActionChip("🔔 إشعار", "reminder", 1)
-                    chips += JimmyActionChip("⏰ منبه", "reminder", 2)
-                    chips += JimmyActionChip("🔕 بدون", "reminder", 0)
-                } else {
-                    chips += JimmyActionChip("🔔 Notify", "reminder", 1)
-                    chips += JimmyActionChip("⏰ Alarm", "reminder", 2)
-                    chips += JimmyActionChip("🔕 Silent", "reminder", 0)
-                }
+
+                val baseReply = result.reply.ifBlank { HumorEngine.clarifyJoke(activeName, lang) }
+                val replyText = if (createdTaskId != null && chips.isNotEmpty()) {
+                    val hint = if (lang == AppLanguage.ARABIC) "\nكمل التفاصيل (صباحاً/مساءً، التكرار، التنبيه) 👇" else "\nComplete details (AM/PM, repeat, reminder) below 👇"
+                    baseReply + hint
+                } else baseReply
+
+                _jimmyMessages.value = _jimmyMessages.value + ChatMessage(false, replyText, createdTaskId, chips)
+            } finally {
+                _isJimmyThinking.value = false
             }
-
-            val baseReply = result.reply.ifBlank { HumorEngine.clarifyJoke(activeName, lang) }
-            val replyText = if (createdTaskId != null && chips.isNotEmpty()) {
-                val hint = if (lang == AppLanguage.ARABIC) "\nاختر نوع التنبيه أو الميعاد من هنا 👇" else "\nPick reminder or time below 👇"
-                baseReply + hint
-            } else baseReply
-
-            _jimmyMessages.value = _jimmyMessages.value + ChatMessage(false, replyText, createdTaskId, chips)
         }
     }
 
@@ -219,22 +246,35 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
                 "time" -> {
                     when (chip.value) {
                         1 -> cal.add(java.util.Calendar.HOUR_OF_DAY, 1)
-                        2 -> { cal.set(java.util.Calendar.HOUR_OF_DAY, 18); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0) }
+                        2 -> { cal.set(java.util.Calendar.HOUR_OF_DAY, 18); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0); if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(java.util.Calendar.DAY_OF_YEAR, 1) }
                         else -> { cal.add(java.util.Calendar.DAY_OF_YEAR, 1); cal.set(java.util.Calendar.HOUR_OF_DAY, 9); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0) }
                     }
-                    task.copy(
-                        dueDateMillis = cal.timeInMillis,
-                        hasTime = true,
-                        reminderMode = if (task.reminderMode == 0) 1 else task.reminderMode
-                    )
+                    task.copy(dueDateMillis = cal.timeInMillis, hasTime = true, reminderMode = if (task.reminderMode == 0) 1 else task.reminderMode)
+                }
+                "ampm" -> {
+                    cal.timeInMillis = task.dueDateMillis ?: System.currentTimeMillis()
+                    val h12 = cal.get(java.util.Calendar.HOUR_OF_DAY) % 12
+                    cal.set(java.util.Calendar.HOUR_OF_DAY, if (chip.value == 1) h12 + 12 else h12)
+                    if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                    task.copy(dueDateMillis = cal.timeInMillis, hasTime = true)
+                }
+                "repeat" -> task.copy(repeatRule = chip.value)
+                "weekday" -> {
+                    val bit = 1 shl chip.value
+                    val nextMask = task.repeatDaysMask xor bit
+                    task.copy(repeatRule = 4, repeatDaysMask = nextMask)
                 }
                 else -> task
             }
             repository.updateTask(updated)
             val confirm = if (lang == AppLanguage.ARABIC) "تمام! ظبطت «${task.title}» على: ${chip.label} ✅" else "Done! Updated «${task.title}» to: ${chip.label} ✅"
+            val extraDayChips = if (chip.type == "repeat" && chip.value == 4) {
+                val names = if (lang == AppLanguage.ARABIC) listOf("أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت") else listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+                names.mapIndexed { idx, label -> JimmyActionChip(label, "weekday", idx) }
+            } else emptyList()
             _jimmyMessages.value = _jimmyMessages.value.map { msg ->
-                if (msg.taskId == taskId) msg.copy(chips = msg.chips.filterNot { it.type == chip.type }) else msg
-            } + ChatMessage(false, confirm)
+                if (msg.taskId == taskId) msg.copy(chips = if (chip.type == "weekday") msg.chips else msg.chips.filterNot { it.type == chip.type }) else msg
+            } + ChatMessage(false, confirm, if (extraDayChips.isNotEmpty()) taskId else null, extraDayChips)
         }
     }
 
