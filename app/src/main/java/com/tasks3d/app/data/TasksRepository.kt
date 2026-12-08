@@ -27,7 +27,7 @@ class TasksRepository(private val context: Context) {
 
     suspend fun getTaskById(taskId: Long): TaskEntity? = dao.getTaskById(taskId)
 
-    suspend fun getOverdueTasks(): List<TaskEntity> = dao.getOverdueTasksOnce(System.currentTimeMillis())
+    suspend fun getOverdueTasks(): List<TaskEntity> = dao.getOverdueTasksOnce(System.currentTimeMillis() - 3L * 60 * 60 * 1000)
 
     suspend fun purgeOldTrash() { dao.purgeOldTrash(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000) }
     suspend fun restoreFromTrash(taskId: Long) {

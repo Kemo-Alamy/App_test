@@ -122,4 +122,35 @@ object GeminiAssistantClient {
             GeminiParsedResult("chat", reply = msg)
         }
     }
+
+    suspend fun generateAiJoke(
+        scenario: String,
+        contextText: String,
+        userName: String,
+        language: AppLanguage,
+        proxyUrl: String
+    ): String? = withContext(Dispatchers.IO) {
+        val cleanUrl = proxyUrl.trim()
+        if (cleanUrl.isBlank() || !cleanUrl.startsWith("http")) return@withContext null
+        val promptText = when (scenario) {
+            "overdue" -> if (language == AppLanguage.ARABIC)
+                "قول جملة واحدة قصيرة ودمها خفيف ومختلفة بتفكر المستخدم إن مهمة ($contextText) متأخرة من غير ما تعمل مهمة جديدة."
+            else
+                "Write one short witty funny nudge reminding the user that task ($contextText) is overdue. Do not create a task."
+            "all_completed" -> if (language == AppLanguage.ARABIC)
+                "قول إفيه واحد قصير ومبهج ومختلف احتفالاً إن المستخدم خلص كل مهامه وآخرهم ($contextText). لا تعمل مهمة جديدة."
+            else
+                "Write one short celebratory witty joke because the user completed all tasks including ($contextText). Do not create a task."
+            "notification" -> if (language == AppLanguage.ARABIC)
+                "قول إفيه مصري قصير جداً (أقل من 12 كلمة) ومختلف لتنبيه المستخدم بميعاد مهمة: ($contextText). لا تعمل مهمة جديدة."
+            else
+                "Write one super short witty notification reminder (under 12 words) for task: ($contextText). Do not create a task."
+            else -> if (language == AppLanguage.ARABIC)
+                "رحب بالمستخدم بإفيه مصري خفيف ومختلف في جملة واحدة قصيرة واسأله عن مهمته الجاية. لا تعمل مهمة جديدة."
+            else
+                "Greet the user with one short witty original line and ask for their next task. Do not create a task."
+        }
+        val res = callProxy(promptText, cleanUrl, userName, language)
+        res.reply.takeIf { it.isNotBlank() && !it.startsWith("⚠️") }
+    }
 }
