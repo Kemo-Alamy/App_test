@@ -34,6 +34,7 @@
         <activity android:name=".CrashActivity" android:exported="false" android:process=":crash" />
         <activity android:name=".alarm.AlarmActivity" android:exported="false" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true" />
         <service android:name=".alarm.AlarmSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".alarm.FocusTimerService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <receiver android:name=".alarm.TaskReminderReceiver" android:exported="false" />
         <receiver android:name=".alarm.NotificationActionReceiver" android:exported="false" />
         <receiver android:name=".alarm.BootReceiver" android:exported="true">
