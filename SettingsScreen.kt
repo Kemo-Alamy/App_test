@@ -188,3 +188,4 @@ private fun SettingsSectionCard(content: @Composable ColumnScope.() -> Unit) {
         Column(modifier = Modifier.padding(16.dp), content = content)
     }
 }
+
