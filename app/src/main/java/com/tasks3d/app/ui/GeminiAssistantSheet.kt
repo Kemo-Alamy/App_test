@@ -200,6 +200,7 @@ fun GeminiAssistantSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 560.dp)
                 .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp, vertical = 8.dp)
@@ -226,7 +227,7 @@ fun GeminiAssistantSheet(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 340.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(messages) { msg ->

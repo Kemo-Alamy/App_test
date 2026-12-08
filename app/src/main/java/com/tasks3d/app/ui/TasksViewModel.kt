@@ -169,11 +169,29 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val lang = _language.value
                 val activeName = _userName.value.ifBlank { _authUser.value.name }
-                val result = GeminiAssistantClient.processCommand(text, BuildConfig.GEMINI_PROXY_URL, activeName, lang)
+                val historyPairs = _jimmyMessages.value.map { it.isUser to it.text }
+                val activeContext = uiState.value.activeTasks.map { it.task.id to it.task.title }
+                val result = GeminiAssistantClient.processCommand(text, BuildConfig.GEMINI_PROXY_URL, activeName, lang, historyPairs, activeContext)
                 var createdTaskId: Long? = null
                 val chips = mutableListOf<JimmyActionChip>()
 
-                if (result.action == "create_task" && result.title.isNotBlank()) {
+                if (result.action == "update_task") {
+                    val targetId = result.taskId ?: _jimmyMessages.value.lastOrNull { it.taskId != null }?.taskId
+                    val existing = targetId?.let { repository.getTaskById(it) }
+                    if (existing != null) {
+                        val updated = existing.copy(
+                            title = result.title.ifBlank { existing.title },
+                            notes = result.notes.ifBlank { existing.notes },
+                            dueDateMillis = result.dueDateMillis ?: existing.dueDateMillis,
+                            hasTime = if (result.dueDateMillis != null) result.hasTime else existing.hasTime,
+                            priority = if (result.priority > 0) result.priority else existing.priority,
+                            reminderMode = if (result.reminderMode > 0) result.reminderMode else existing.reminderMode,
+                            repeatRule = if (result.repeatRule > 0) result.repeatRule else existing.repeatRule
+                        )
+                        repository.updateTask(updated)
+                        createdTaskId = existing.id
+                    }
+                } else if (result.action == "create_task" && result.title.isNotBlank()) {
                     val fallback = listsFlow.value.firstOrNull()?.id
                     val listId = when { _selectedListId.value > 0L -> _selectedListId.value; fallback != null -> fallback; else -> 1L }
                     val star = (_selectedListId.value == STARRED_LIST_ID)

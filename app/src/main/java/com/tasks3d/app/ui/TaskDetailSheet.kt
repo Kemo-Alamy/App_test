@@ -3,6 +3,9 @@ package com.tasks3d.app.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.app.Activity
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,8 +63,16 @@ fun TaskDetailSheet(
     var showListMenu by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
-    val audioPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; alarmSoundUri = uri.toString() }
+    val audioPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                res.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                res.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            if (uri != null) alarmSoundUri = uri.toString()
+        }
     }
 
     fun ensureNotificationPermissionAndSet(mode: Int) {
@@ -122,7 +133,15 @@ fun TaskDetailSheet(
                     FilterChip(selected = alarmSoundUri == "ringtone", onClick = { alarmSoundUri = "ringtone" }, label = { Text(strings.soundRingtone) })
                     FilterChip(selected = alarmSoundUri == "notification", onClick = { alarmSoundUri = "notification" }, label = { Text(strings.soundNotification) })
                     val isCustom = alarmSoundUri.startsWith("content://")
-                    AssistChip(onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) }, leadingIcon = { Icon(Icons.Rounded.AudioFile, null, Modifier.size(16.dp)) }, label = { Text(if (isCustom) strings.soundCustomSelected else strings.soundPickFromPhone) })
+                    AssistChip(onClick = { audioPickerLauncher.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, strings.soundPickFromPhone)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                            if (alarmSoundUri.startsWith("content://")) {
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(alarmSoundUri))
+                            }
+                        }) }, leadingIcon = { Icon(Icons.Rounded.AudioFile, null, Modifier.size(16.dp)) }, label = { Text(if (isCustom) strings.soundCustomSelected else strings.soundPickFromPhone) })
                 }
             }
 
