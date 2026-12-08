@@ -41,27 +41,18 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val completePending = PendingIntent.getBroadcast(context, (taskId + 4000).toInt(), Intent(context, NotificationActionReceiver::class.java).apply { action = NotificationActionReceiver.ACTION_MARK_COMPLETE; putExtra(EXTRA_TASK_ID, taskId) }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val snoozePending = PendingIntent.getBroadcast(context, (taskId + 4500).toInt(), Intent(context, NotificationActionReceiver::class.java).apply { action = NotificationActionReceiver.ACTION_SNOOZE; putExtra(EXTRA_TASK_ID, taskId) }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+        val notifBody = if (repo.getSassyMode()) {
+            val joke = HumorEngine.notificationJoke(title, repo.getUserName(), repo.getSavedLanguage())
+            if (notes.isNotBlank()) "$joke\n$notes" else joke
+        } else {
+            if (notes.isNotBlank()) notes else strings.appName
+        }
+
         val builder = NotificationCompat.Builder(context, CHANNEL_NOTIF)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
-            .setContentText(
-                if (repo.getSassyMode()) {
-                    val joke = HumorEngine.notificationJoke(title, repo.getUserName(), repo.getSavedLanguage())
-                    if (notes.isNotBlank()) "$joke\n$notes" else joke
-                } else {
-                    if (notes.isNotBlank()) notes else strings.appName
-                }
-            )
-            .setStyle(
-                NotificationCompat.BigTextStyle().bigText(
-                    if (repo.getSassyMode()) {
-                        val joke = HumorEngine.notificationJoke(title, repo.getUserName(), repo.getSavedLanguage())
-                        if (notes.isNotBlank()) "$joke\n$notes" else joke
-                    } else {
-                        if (notes.isNotBlank()) notes else strings.appName
-                    }
-                )
-            )
+            .setContentText(notifBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notifBody))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
