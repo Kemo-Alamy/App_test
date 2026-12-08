@@ -12,7 +12,8 @@ import java.util.Date
 import java.util.Locale
 
 data class GeminiParsedResult(
-    val action: String, // "create_task", "clarify", "chat"
+    val action: String, // "create_task", "update_task", "clarify", "chat"
+    val taskId: Long? = null,
     val title: String = "",
     val notes: String = "",
     val dueDateMillis: Long? = null,
@@ -29,7 +30,9 @@ object GeminiAssistantClient {
         text: String,
         proxyUrl: String,
         userName: String,
-        language: AppLanguage
+        language: AppLanguage,
+        history: List<Pair<Boolean, String>> = emptyList(),
+        tasksContext: List<Pair<Long, String>> = emptyList()
     ): GeminiParsedResult = withContext(Dispatchers.IO) {
         val trimmed = text.trim()
         if (trimmed.isBlank()) {
@@ -46,14 +49,16 @@ object GeminiAssistantClient {
             return@withContext GeminiParsedResult("chat", reply = msg)
         }
 
-        return@withContext callProxy(trimmed, cleanUrl, userName, language)
+        return@withContext callProxy(trimmed, cleanUrl, userName, language, history, tasksContext)
     }
 
     private fun callProxy(
         text: String,
         proxyUrl: String,
         userName: String,
-        language: AppLanguage
+        language: AppLanguage,
+        history: List<Pair<Boolean, String>> = emptyList(),
+        tasksContext: List<Pair<Long, String>> = emptyList()
     ): GeminiParsedResult {
         return try {
             val nowStr = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).format(Date())
@@ -64,11 +69,17 @@ object GeminiAssistantClient {
                 connectTimeout = 25000
                 readTimeout = 45000
             }
+            val histStr = history.takeLast(8).joinToString("\n") { (isUser, msg) ->
+                (if (isUser) "المستخدم: " else "جيمي: ") + msg.substringBefore("\n")
+            }
+            val tasksStr = tasksContext.take(15).joinToString("\n") { (id, info) -> "#$id: $info" }
             val payload = JSONObject().apply {
                 put("text", text)
                 put("userName", userName)
                 put("currentDate", nowStr)
                 put("language", language.code)
+                put("history", histStr)
+                put("tasks", tasksStr)
             }
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
 
@@ -102,8 +113,10 @@ object GeminiAssistantClient {
                 runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).parse(it)?.time }.getOrNull()
             }
 
+            val parsedTaskId = if (json.isNull("taskId")) null else json.optLong("taskId", -1L).takeIf { it > 0L }
             GeminiParsedResult(
                 action = json.optString("action", "create_task"),
+                taskId = parsedTaskId,
                 title = json.optString("title", "").trim(),
                 notes = json.optString("notes", "").trim(),
                 dueDateMillis = parsedMillis,
