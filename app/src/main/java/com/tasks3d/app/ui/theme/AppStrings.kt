@@ -129,7 +129,7 @@ data class AppStrings(
 )
 
 val ArStrings = AppStrings(
-    appName = "مهامي", defaultListName = "مهامي", newList = "+ قائمة جديدة", addTask = "إضافة مهمة",
+    appName = "Tasks", defaultListName = "مهامي", newList = "+ قائمة جديدة", addTask = "إضافة مهمة",
     addSubtask = "إضافة مهمة فرعية", taskTitleHint = "مهمة جديدة", taskNotesHint = "إضافة تفاصيل",
     subtaskHint = "أدخل المهمة الفرعية", completedSection = { c -> "المكتملة ($c)" },
     noTasksTitle = "لا توجد مهام بعد", noTasksSubtitle = "اضغط على + لإضافة أول مهمة",
