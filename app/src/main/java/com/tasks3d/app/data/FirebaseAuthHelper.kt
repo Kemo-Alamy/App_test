@@ -86,18 +86,26 @@ class FirebaseAuthHelper(private val context: Context) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val db = FirebaseFirestore.getInstance()
         val col = db.collection("users").document(uid).collection("tasks")
-        tasks.take(50).forEach { t ->
-            col.document(t.id.toString()).set(
+        val batch = db.batch()
+        tasks.take(100).forEach { t ->
+            batch.set(
+                col.document(t.id.toString()),
                 mapOf(
+                    "listId" to t.listId,
                     "title" to t.title,
                     "notes" to t.notes,
                     "dueDateMillis" to t.dueDateMillis,
+                    "hasTime" to t.hasTime,
                     "isCompleted" to t.isCompleted,
                     "isStarred" to t.isStarred,
                     "priority" to t.priority,
+                    "reminderMode" to t.reminderMode,
+                    "repeatRule" to t.repeatRule,
+                    "deletedAt" to t.deletedAt,
                     "updatedAt" to System.currentTimeMillis()
                 )
             )
         }
+        runCatching { batch.commit().await() }
     }
 }

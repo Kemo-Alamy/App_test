@@ -161,7 +161,7 @@ class TasksRepository(private val context: Context) {
     }
 
     suspend fun toggleTaskStarred(task: TaskEntity) { dao.updateTask(task.copy(isStarred = !task.isStarred)) }
-    suspend fun softDeleteTask(task: TaskEntity) { scheduler.cancel(task.id); dao.softDeleteTaskAndSubtasks(task.id, System.currentTimeMillis()); TasksWidgetProvider.refreshWidgets(context) }
+    suspend fun softDeleteTask(task: TaskEntity) { scheduler.cancel(task.id); dao.softDeleteTaskAndSubtasks(task.id, System.currentTimeMillis()); TasksWidgetProvider.refreshWidgets(context); runCatching { authHelper.syncTasksToCloud(dao.getAllTasksOnce()) } }
     suspend fun deleteCompletedInList(listId: Long) { dao.deleteCompletedInList(listId); TasksWidgetProvider.refreshWidgets(context) }
 
     suspend fun exportBackupJson(): String {
