@@ -115,9 +115,12 @@ class TasksWidgetProvider : AppWidgetProvider() {
                             val t = tasks[i]
                             views.setViewVisibility(rowIds[i], View.VISIBLE)
                             views.setTextViewText(titleIds[i], t.title)
+                            val isOverdue = t.dueDateMillis != null && t.dueDateMillis + 3L * 60 * 60 * 1000 < now
+                            views.setTextColor(checkIds[i], if (isOverdue) 0xFFEF4444.toInt() else 0xFF9AA7B2.toInt())
                             if (t.dueDateMillis != null) {
                                 val fmt = SimpleDateFormat(if (t.hasTime) "EEE • h:mm a" else "EEE, d MMM", Locale.getDefault())
                                 views.setTextViewText(dueIds[i], "🕒 ${fmt.format(Date(t.dueDateMillis))}")
+                                views.setTextColor(dueIds[i], if (isOverdue) 0xFFEF4444.toInt() else 0xFF7AB2E1.toInt())
                                 views.setViewVisibility(dueIds[i], View.VISIBLE)
                             } else {
                                 views.setViewVisibility(dueIds[i], View.GONE)
