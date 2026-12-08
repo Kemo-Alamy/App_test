@@ -11,6 +11,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.tasks3d.app.MainActivity
+import com.tasks3d.app.R
 import com.tasks3d.app.data.AppLanguage
 import com.tasks3d.app.data.TasksRepository
 import com.tasks3d.app.ui.theme.ArStrings
@@ -96,7 +97,7 @@ class FocusTimerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val doneNotif = NotificationCompat.Builder(this, CHANNEL_DONE)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_notif_timer)
             .setColor(0xFFD4A373.toInt())
             .setContentTitle(strings.focusTimerTitle)
             .setContentText(if (lang == AppLanguage.ARABIC) "انتهى وقت التركيز! عاش يا بطل 🎉" else "Focus session complete! Great job 🎉")
@@ -164,7 +165,7 @@ class FocusTimerService : Service() {
         val cancelLabel = if (isAr) "إلغاء" else "Cancel"
 
         return NotificationCompat.Builder(this, CHANNEL_TIMER)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_notif_timer)
             .setColor(0xFFD4A373.toInt())
             .setContentTitle("${strings.focusTimerTitle} • $mmss")
             .setContentText(statusText)

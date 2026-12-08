@@ -64,7 +64,9 @@ class TaskReminderReceiver : BroadcastReceiver() {
                 val snoozePending = PendingIntent.getBroadcast(context, (taskId + 4500).toInt(), Intent(context, NotificationActionReceiver::class.java).apply { action = NotificationActionReceiver.ACTION_SNOOZE; putExtra(EXTRA_TASK_ID, taskId) }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
                 val builder = NotificationCompat.Builder(context, CHANNEL_NOTIF)
-                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setSmallIcon(R.drawable.ic_notif_task)
+                    .setColor(0xFFD4A373.toInt())
+                    .setSubText(if (lang == AppLanguage.ARABIC) "تذكير مهمة" else "Task Reminder")
                     .setContentTitle(title)
                     .setContentText(notifBody)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(notifBody))

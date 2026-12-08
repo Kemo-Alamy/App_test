@@ -53,7 +53,8 @@ class AlarmSoundService : Service() {
         val completePending = PendingIntent.getBroadcast(this, (taskId + 3000).toInt(), Intent(this, NotificationActionReceiver::class.java).apply { action = NotificationActionReceiver.ACTION_MARK_COMPLETE; putExtra(TaskReminderReceiver.EXTRA_TASK_ID, taskId) }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         val notif = NotificationCompat.Builder(this, CHANNEL_SERVICE_ALARM)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_notif_alarm)
+            .setColor(0xFFEF4444.toInt())
             .setContentTitle(title)
             .setContentText(notes.ifBlank { strings.alarmTitleHeader })
             .setPriority(NotificationCompat.PRIORITY_MAX)
