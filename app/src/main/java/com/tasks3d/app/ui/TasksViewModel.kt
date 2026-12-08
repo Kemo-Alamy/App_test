@@ -138,7 +138,10 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             if (overdue.isNotEmpty()) {
                 val names = overdue.take(2).joinToString("، ") { it.title }
                 val activeName = _userName.value.ifBlank { _authUser.value.name }
-                val msg = if (_sassyMode.value) HumorEngine.sassyOverdue(names, activeName, _language.value) else names
+                val msg = if (_sassyMode.value) {
+                    GeminiAssistantClient.generateAiJoke("overdue", names, activeName, _language.value, BuildConfig.GEMINI_PROXY_URL)
+                        ?: HumorEngine.sassyOverdue(names, activeName, _language.value)
+                } else names
                 _snackbarEvents.emit(SnackbarEvent.OverdueAlert(msg))
             }
         }
@@ -147,7 +150,14 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     fun initJimmyGreeting() {
         if (_jimmyMessages.value.isEmpty()) {
             val activeName = _userName.value.ifBlank { _authUser.value.name }
-            _jimmyMessages.value = listOf(ChatMessage(false, HumorEngine.greeting(activeName, _language.value)))
+            val lang = _language.value
+            _jimmyMessages.value = listOf(ChatMessage(false, HumorEngine.greeting(activeName, lang)))
+            viewModelScope.launch {
+                val aiGreet = GeminiAssistantClient.generateAiJoke("greeting", "", activeName, lang, BuildConfig.GEMINI_PROXY_URL)
+                if (!aiGreet.isNullOrBlank() && _jimmyMessages.value.size == 1 && !_jimmyMessages.value[0].isUser) {
+                    _jimmyMessages.value = listOf(ChatMessage(false, aiGreet))
+                }
+            }
         }
     }
 
@@ -194,10 +204,12 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     if (result.repeatRule == 0) {
                         if (lang == AppLanguage.ARABIC) {
+                            chips += JimmyActionChip("🚫 بدون تكرار", "repeat", 0)
                             chips += JimmyActionChip("🔁 يومياً", "repeat", 1)
                             chips += JimmyActionChip("📅 أسبوعياً", "repeat", 2)
                             chips += JimmyActionChip("🗓️ أيام محددة", "repeat", 4)
                         } else {
+                            chips += JimmyActionChip("🚫 No repeat", "repeat", 0)
                             chips += JimmyActionChip("🔁 Daily", "repeat", 1)
                             chips += JimmyActionChip("📅 Weekly", "repeat", 2)
                             chips += JimmyActionChip("🗓️ Custom days", "repeat", 4)
@@ -347,7 +359,8 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             if (updated.isCompleted && updated.parentTaskId == null) {
                 val activeName = _userName.value.ifBlank { _authUser.value.name }
                 if (_sassyMode.value && uiState.value.activeTasks.size <= 1) {
-                    _snackbarEvents.emit(SnackbarEvent.InfoMessage(HumorEngine.allCompletedJoke(activeName, _language.value)))
+                    val aiDone = GeminiAssistantClient.generateAiJoke("all_completed", updated.title, activeName, _language.value, BuildConfig.GEMINI_PROXY_URL) ?: HumorEngine.allCompletedJoke(activeName, _language.value)
+                    _snackbarEvents.emit(SnackbarEvent.InfoMessage(aiDone))
                 } else {
                     _snackbarEvents.emit(SnackbarEvent.TaskCompleted(updated))
                 }

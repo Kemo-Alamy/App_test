@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,9 +60,30 @@ fun GeminiAssistantSheet(
     var liveSpeechText by remember { mutableStateOf("") }
     var speechUpdateTick by remember { mutableLongStateOf(0L) }
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+    var speakReplies by remember { mutableStateOf(true) }
+    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+    LaunchedEffect(context) {
+        tts = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = if (language == AppLanguage.ARABIC) Locale("ar", "EG") else Locale.US
+            }
+        }
+    }
+    LaunchedEffect(language) {
+        tts?.language = if (language == AppLanguage.ARABIC) Locale("ar", "EG") else Locale.US
+    }
 
     LaunchedEffect(Unit) { viewModel.initJimmyGreeting() }
-    LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex) }
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.lastIndex)
+            val last = messages.last()
+            if (speakReplies && !last.isUser && messages.size > 1 && !last.text.startsWith("⚠️")) {
+                val spoken = last.text.substringBefore("\n").trim()
+                if (spoken.isNotBlank()) tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "jimmy_reply")
+            }
+        }
+    }
 
     fun submitLiveSpeech(raw: String) {
         val closingPhrases = listOf("تمام كده", "بس كده", "خلصت", "شكراً", "شكرا", "done", "that's it", "thank you")
@@ -88,7 +111,7 @@ fun GeminiAssistantSheet(
     }
 
     DisposableEffect(Unit) {
-        onDispose { runCatching { recognizer?.destroy() } }
+        onDispose { runCatching { recognizer?.destroy(); tts?.stop(); tts?.shutdown() } }
     }
 
     val fallbackSpeechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -187,11 +210,16 @@ fun GeminiAssistantSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(strings.jimmyTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
-                AssistChip(
-                    onClick = { viewModel.postponeTodayToTomorrow() },
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = { speakReplies = !speakReplies; if (!speakReplies) tts?.stop() }) {
+                        Icon(if (speakReplies) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    AssistChip(
+                        onClick = { viewModel.postponeTodayToTomorrow() },
                     leadingIcon = { Icon(Icons.Rounded.Bedtime, null, modifier = Modifier.size(16.dp)) },
                     label = { Text(strings.lazyPostponeBtn) }
-                )
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))

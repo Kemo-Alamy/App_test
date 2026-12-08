@@ -57,7 +57,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
     val state by viewModel.uiState.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    var bannerMessage by remember { mutableStateOf<String?>(null) }
+    var bannerIsOverdue by remember { mutableStateOf(false) }
+    var bannerUndoTask by remember { mutableStateOf<TaskEntity?>(null) }
     val haptic = LocalHapticFeedback.current
     val strings = LocalStrings.current
     val context = LocalContext.current
@@ -103,13 +105,10 @@ fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
     LaunchedEffect(strings) {
         viewModel.snackbarEvents.collect { event ->
             when (event) {
-                is SnackbarEvent.TaskCompleted -> {
-                    val result = snackbarHostState.showSnackbar(strings.taskCompletedMsg, strings.undo, duration = SnackbarDuration.Short)
-                    if (result == SnackbarResult.ActionPerformed) viewModel.undoCompletion(event.task)
-                }
-                is SnackbarEvent.TaskDeleted -> snackbarHostState.showSnackbar(strings.taskDeletedMsg, duration = SnackbarDuration.Short)
-                is SnackbarEvent.OverdueAlert -> snackbarHostState.showSnackbar(event.message, duration = SnackbarDuration.Long)
-                is SnackbarEvent.InfoMessage -> snackbarHostState.showSnackbar(event.message, duration = SnackbarDuration.Short)
+                is SnackbarEvent.TaskCompleted -> { bannerMessage = strings.taskCompletedMsg; bannerIsOverdue = false; bannerUndoTask = event.task }
+                is SnackbarEvent.TaskDeleted -> { bannerMessage = strings.taskDeletedMsg; bannerIsOverdue = false; bannerUndoTask = null }
+                is SnackbarEvent.OverdueAlert -> { bannerMessage = event.message; bannerIsOverdue = true; bannerUndoTask = null }
+                is SnackbarEvent.InfoMessage -> { bannerMessage = event.message; bannerIsOverdue = false; bannerUndoTask = null }
             }
         }
     }
@@ -124,7 +123,7 @@ fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
 
         Scaffold(
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {},
             topBar = {
                 Column(modifier = Modifier.statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -307,6 +306,59 @@ fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.shadow(12.dp, CircleShape)
                         ) { Icon(Icons.Rounded.Add, strings.addTask, modifier = Modifier.size(28.dp)) }
+                    }
+                }
+            }
+        }
+
+        LaunchedEffect(bannerMessage) {
+            if (bannerMessage != null) {
+                delay(if (bannerIsOverdue) 5500L else 3800L)
+                bannerMessage = null
+                bannerUndoTask = null
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = bannerMessage != null,
+            enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            val accent = if (bannerIsOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                border = BorderStroke(1.2.dp, accent.copy(alpha = 0.65f)),
+                shadowElevation = 10.dp,
+                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        if (bannerIsOverdue) Icons.Rounded.WarningAmber else Icons.Rounded.AutoAwesome,
+                        null,
+                        tint = accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        bannerMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (bannerUndoTask != null) {
+                        TextButton(onClick = { viewModel.undoCompletion(bannerUndoTask!!); bannerMessage = null; bannerUndoTask = null }) {
+                            Text(strings.undo, color = accent, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    IconButton(onClick = { bannerMessage = null; bannerUndoTask = null }, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Rounded.Close, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -497,7 +549,7 @@ private fun TaskListCard(
     onToggleSubtask: (TaskEntity) -> Unit, onLongPress: () -> Unit, onClick: () -> Unit
 ) {
     val strings = LocalStrings.current; val task = bundle.task
-    val isOverdue = task.dueDateMillis != null && task.dueDateMillis < System.currentTimeMillis()
+    val isOverdue = task.dueDateMillis != null && task.dueDateMillis + 3L * 60 * 60 * 1000 < System.currentTimeMillis()
     val cardText = MaterialTheme.colorScheme.onSurface; val cardMuted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(modifier = Modifier.fillMaxWidth().shadow(if (darkTheme) 8.dp else 6.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = onClick, onLongClick = onLongPress), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, contentColor = cardText) {
