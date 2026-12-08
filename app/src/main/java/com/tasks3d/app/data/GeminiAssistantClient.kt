@@ -37,8 +37,14 @@ object GeminiAssistantClient {
         }
 
         val cleanUrl = proxyUrl.trim()
-            .takeIf { it.startsWith("http") }
-            ?: "https://curly-sun-33c5.kareemammar2025.workers.dev"
+        if (cleanUrl.isBlank() || !cleanUrl.startsWith("http")) {
+            val msg = if (language == AppLanguage.ARABIC) {
+                "⚠️ رابط وسيط Gemini (GEMINI_PROXY_URL) غير مضاف في البناء الحالي. ضيفه في GitHub Actions Secrets وأعد البناء."
+            } else {
+                "⚠️ GEMINI_PROXY_URL is missing in this build. Add it to GitHub Actions Secrets and rebuild."
+            }
+            return@withContext GeminiParsedResult("chat", reply = msg)
+        }
 
         return@withContext callProxy(trimmed, cleanUrl, userName, language)
     }
@@ -55,8 +61,8 @@ object GeminiAssistantClient {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 doOutput = true
-                connectTimeout = 10000
-                readTimeout = 20000
+                connectTimeout = 25000
+                readTimeout = 45000
             }
             val payload = JSONObject().apply {
                 put("text", text)
