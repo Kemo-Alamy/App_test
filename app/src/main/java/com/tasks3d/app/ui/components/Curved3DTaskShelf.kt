@@ -159,7 +159,7 @@ private fun ShelfTaskCard3D(
     onClick: () -> Unit, modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current; val task = bundle.task; val shape = RoundedCornerShape(24.dp)
-    val isOverdue = task.dueDateMillis != null && task.dueDateMillis < System.currentTimeMillis()
+    val isOverdue = task.dueDateMillis != null && task.dueDateMillis + 3L * 60 * 60 * 1000 < System.currentTimeMillis()
     val cardText = MaterialTheme.colorScheme.onSurface; val cardMuted = MaterialTheme.colorScheme.onSurfaceVariant
     val borderColor = when { isOverdue -> MaterialTheme.colorScheme.error; task.isStarred || isCenter -> MaterialTheme.colorScheme.primary.copy(alpha = 0.75f); else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f) }
 
@@ -176,10 +176,19 @@ private fun ShelfTaskCard3D(
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     Text(task.title, style = MaterialTheme.typography.headlineSmall, color = if (isOverdue) MaterialTheme.colorScheme.error else cardText, maxLines = if (openFactor > 0.5f) 3 else 4, overflow = TextOverflow.Ellipsis)
                     if (isOverdue) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
-                            Text(strings.overdueBanner, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(strings.overdueBanner, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
                     if (task.notes.isNotBlank() && openFactor > 0.4f) { Spacer(Modifier.height(8.dp)); Text(task.notes, style = MaterialTheme.typography.bodyMedium, color = cardMuted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
