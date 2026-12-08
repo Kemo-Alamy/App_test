@@ -9,9 +9,11 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
-val geminiProxyUrl: String = System.getenv("GEMINI_PROXY_URL")?.takeIf { it.isNotBlank() }
-    ?: (project.findProperty("GEMINI_PROXY_URL") as String?)?.takeIf { it.isNotBlank() }
-    ?: ""
+val geminiProxyUrl: String = (
+    System.getenv("GEMINI_PROXY_URL")?.takeIf { it.isNotBlank() }
+        ?: (project.findProperty("GEMINI_PROXY_URL") as String?)?.takeIf { it.isNotBlank() }
+        ?: ""
+).replace("\r", "").replace("\n", "").replace("\"", "").trim()
 
 android {
     namespace = "com.tasks3d.app"
