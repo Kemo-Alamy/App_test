@@ -17,6 +17,7 @@ import com.tasks3d.app.data.TasksRepository
 import com.tasks3d.app.ui.theme.ArStrings
 import com.tasks3d.app.ui.theme.EnStrings
 import kotlinx.coroutines.*
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 
 data class FocusTimerState(
@@ -100,7 +101,7 @@ class FocusTimerService : Service() {
             .setSmallIcon(R.drawable.ic_notif_timer)
             .setColor(0xFFD4A373.toInt())
             .setContentTitle(strings.focusTimerTitle)
-            .setContentText(if (lang == AppLanguage.ARABIC) "انتهى وقت التركيز! عاش يا بطل 🎉" else "Focus session complete! Great job 🎉")
+            .setContentText(if (lang == AppLanguage.ARABIC) "انتهى وقت التركيز! أحسنت 🎉" else "Focus session complete! Great job 🎉")
             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
             .setAutoCancel(true)
             .setContentIntent(openPending)
@@ -130,7 +131,7 @@ class FocusTimerService : Service() {
         }
 
         val st = state.value
-        val mmss = String.format("%02d:%02d", st.secondsLeft / 60, st.secondsLeft % 60)
+        val hhmmss = String.format(Locale.US, "%02d:%02d:%02d", st.secondsLeft / 3600, (st.secondsLeft % 3600) / 60, st.secondsLeft % 60)
         val isAr = lang == AppLanguage.ARABIC
         val statusText = if (st.isRunning) {
             if (isAr) "جلسة التركيز شغالة في الخلفية 🔥" else "Focus session running 🔥"
@@ -167,7 +168,7 @@ class FocusTimerService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_TIMER)
             .setSmallIcon(R.drawable.ic_notif_timer)
             .setColor(0xFFD4A373.toInt())
-            .setContentTitle("${strings.focusTimerTitle} • $mmss")
+            .setContentTitle("${strings.focusTimerTitle} • $hhmmss")
             .setContentText(statusText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
