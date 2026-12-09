@@ -11,6 +11,12 @@ interface TaskDao {
     @Query("SELECT * FROM task_lists ORDER BY sortOrder ASC, createdAt ASC")
     suspend fun getAllListsOnce(): List<TaskListEntity>
 
+    @Query("SELECT * FROM task_lists WHERE isDefault = 1 LIMIT 1")
+    suspend fun getDefaultListOnce(): TaskListEntity?
+
+    @Query("SELECT * FROM task_lists WHERE createdAt = :createdAt LIMIT 1")
+    suspend fun getListByCreatedAt(createdAt: Long): TaskListEntity?
+
     @Query("SELECT COUNT(*) FROM task_lists")
     suspend fun getListCount(): Int
 
@@ -34,6 +40,12 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE deletedAt IS NULL")
     suspend fun getAllTasksOnce(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks")
+    suspend fun getAllTasksIncludingDeletedOnce(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE createdAt = :createdAt LIMIT 1")
+    suspend fun getTaskByCreatedAt(createdAt: Long): TaskEntity?
 
     @Query("SELECT * FROM tasks WHERE id = :taskId LIMIT 1")
     suspend fun getTaskById(taskId: Long): TaskEntity?

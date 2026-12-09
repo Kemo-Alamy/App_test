@@ -4,6 +4,8 @@ import android.content.Context
 import com.tasks3d.app.alarm.TaskReminderScheduler
 import com.tasks3d.app.widget.TasksWidgetProvider
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -19,6 +21,15 @@ class TasksRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("tasks_3d_prefs", Context.MODE_PRIVATE)
     private val scheduler = TaskReminderScheduler(context.applicationContext)
     val authHelper = FirebaseAuthHelper(context.applicationContext)
+    private val syncMutex = Mutex()
+    private var lastUniqueTs = 0L
+
+    @Synchronized
+    private fun nextUniqueTimestamp(): Long {
+        val now = System.currentTimeMillis()
+        lastUniqueTs = if (now <= lastUniqueTs) lastUniqueTs + 1 else now
+        return lastUniqueTs
+    }
 
     fun observeLists(): Flow<List<TaskListEntity>> = dao.observeAllLists()
     fun observeTasksForList(listId: Long): Flow<List<TaskEntity>> = dao.observeTasksForList(listId)
@@ -29,23 +40,180 @@ class TasksRepository(private val context: Context) {
 
     suspend fun getOverdueTasks(): List<TaskEntity> = dao.getOverdueTasksOnce(System.currentTimeMillis() - 3L * 60 * 60 * 1000)
 
+    suspend fun syncToCloud() {
+        runCatching {
+            authHelper.syncAllToCloud(dao.getAllListsOnce(), dao.getAllTasksIncludingDeletedOnce())
+        }
+    }
+
+    suspend fun pullAndMergeFromCloud() {
+        val (lists, tasks) = authHelper.pullFromCloudOnce()
+        if (lists.isNotEmpty()) mergeCloudLists(lists)
+        if (tasks.isNotEmpty()) mergeCloudTasks(tasks)
+    }
+
+    suspend fun mergeCloudLists(cloudLists: List<CloudTaskList>) = syncMutex.withLock {
+        val localLists = dao.getAllListsOnce()
+        cloudLists.forEach { cl ->
+            if (cl.isDefault) {
+                val def = localLists.firstOrNull { it.isDefault }
+                if (def == null) {
+                    dao.insertList(TaskListEntity(name = cl.name, isDefault = true, isLocked = cl.isLocked, sortOrder = cl.sortOrder, createdAt = cl.createdAt))
+                }
+            } else {
+                val existing = dao.getListByCreatedAt(cl.createdAt)
+                    ?: localLists.firstOrNull { !it.isDefault && it.name == cl.name }
+                if (existing == null) {
+                    dao.insertList(TaskListEntity(name = cl.name, isDefault = false, isLocked = cl.isLocked, sortOrder = cl.sortOrder, createdAt = cl.createdAt))
+                } else if (existing.name != cl.name || existing.isLocked != cl.isLocked || existing.sortOrder != cl.sortOrder) {
+                    dao.updateList(existing.copy(name = cl.name, isLocked = cl.isLocked, sortOrder = cl.sortOrder))
+                }
+            }
+        }
+    }
+
+    suspend fun mergeCloudTasks(cloudTasks: List<CloudTask>) = syncMutex.withLock {
+        if (cloudTasks.isEmpty()) return@withLock
+        var changed = false
+        val allLists = dao.getAllListsOnce().toMutableList()
+        val defaultList = allLists.firstOrNull { it.isDefault } ?: allLists.firstOrNull()
+
+        suspend fun resolveListId(listKey: String, listName: String): Long {
+            if (listKey == "default" && defaultList != null) return defaultList.id
+            val ts = listKey.removePrefix("list_").toLongOrNull()
+            if (ts != null) {
+                allLists.firstOrNull { it.createdAt == ts }?.let { return it.id }
+            }
+            allLists.firstOrNull { it.name == listName }?.let { return it.id }
+            val createdAt = ts ?: nextUniqueTimestamp()
+            val newId = dao.insertList(TaskListEntity(name = listName.ifBlank { "My Tasks" }, isDefault = false, sortOrder = allLists.size, createdAt = createdAt))
+            dao.getListByCreatedAt(createdAt)?.let { allLists.add(it) }
+            return newId
+        }
+
+        val parents = cloudTasks.filter { it.parentCreatedAt == null }
+        val subtasks = cloudTasks.filter { it.parentCreatedAt != null }
+
+        suspend fun upsertCloudTask(ct: CloudTask, parentLocalId: Long?) {
+            val targetListId = resolveListId(ct.listKey, ct.listName)
+            val local = dao.getTaskByCreatedAt(ct.createdAt)
+            if (local == null) {
+                val entity = TaskEntity(
+                    listId = targetListId,
+                    parentTaskId = parentLocalId,
+                    title = ct.title,
+                    notes = ct.notes,
+                    dueDateMillis = ct.dueDateMillis,
+                    hasTime = ct.hasTime,
+                    isCompleted = ct.isCompleted,
+                    completedAt = ct.completedAt,
+                    isStarred = ct.isStarred,
+                    priority = ct.priority,
+                    reminderMode = ct.reminderMode,
+                    repeatRule = ct.repeatRule,
+                    repeatDaysMask = ct.repeatDaysMask,
+                    visibleFromMillis = ct.visibleFromMillis,
+                    deletedAt = ct.deletedAt,
+                    alarmSoundUri = ct.alarmSoundUri,
+                    sortOrder = ct.sortOrder,
+                    createdAt = ct.createdAt
+                )
+                val newId = dao.insertTask(entity)
+                if (!entity.isCompleted && entity.deletedAt == null && entity.reminderMode > 0) {
+                    scheduler.schedule(entity.copy(id = newId))
+                }
+                changed = true
+            } else {
+                val differs = local.listId != targetListId ||
+                    local.parentTaskId != parentLocalId ||
+                    local.title != ct.title ||
+                    local.notes != ct.notes ||
+                    local.dueDateMillis != ct.dueDateMillis ||
+                    local.hasTime != ct.hasTime ||
+                    local.isCompleted != ct.isCompleted ||
+                    local.completedAt != ct.completedAt ||
+                    local.isStarred != ct.isStarred ||
+                    local.priority != ct.priority ||
+                    local.reminderMode != ct.reminderMode ||
+                    local.repeatRule != ct.repeatRule ||
+                    local.repeatDaysMask != ct.repeatDaysMask ||
+                    local.visibleFromMillis != ct.visibleFromMillis ||
+                    local.deletedAt != ct.deletedAt ||
+                    local.alarmSoundUri != ct.alarmSoundUri ||
+                    local.sortOrder != ct.sortOrder
+                if (differs) {
+                    val updated = local.copy(
+                        listId = targetListId,
+                        parentTaskId = parentLocalId,
+                        title = ct.title,
+                        notes = ct.notes,
+                        dueDateMillis = ct.dueDateMillis,
+                        hasTime = ct.hasTime,
+                        isCompleted = ct.isCompleted,
+                        completedAt = ct.completedAt,
+                        isStarred = ct.isStarred,
+                        priority = ct.priority,
+                        reminderMode = ct.reminderMode,
+                        repeatRule = ct.repeatRule,
+                        repeatDaysMask = ct.repeatDaysMask,
+                        visibleFromMillis = ct.visibleFromMillis,
+                        deletedAt = ct.deletedAt,
+                        alarmSoundUri = ct.alarmSoundUri,
+                        sortOrder = ct.sortOrder
+                    )
+                    dao.updateTask(updated)
+                    if (updated.isCompleted || updated.deletedAt != null || updated.reminderMode == 0) {
+                        scheduler.cancel(updated.id)
+                    } else {
+                        scheduler.schedule(updated)
+                    }
+                    changed = true
+                }
+            }
+        }
+
+        parents.forEach { upsertCloudTask(it, null) }
+        subtasks.forEach { st ->
+            val parentId = st.parentCreatedAt?.let { dao.getTaskByCreatedAt(it)?.id }
+            if (parentId != null) upsertCloudTask(st, parentId)
+        }
+
+        if (changed) TasksWidgetProvider.refreshWidgets(context)
+    }
+
     suspend fun purgeOldTrash() { dao.purgeOldTrash(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000) }
     suspend fun restoreFromTrash(taskId: Long) {
         dao.restoreFromTrash(taskId)
         dao.getTaskById(taskId)?.let { scheduler.schedule(it) }
         TasksWidgetProvider.refreshWidgets(context)
+        syncToCloud()
     }
     suspend fun emptyTrash() = dao.emptyTrash()
 
     suspend fun ensureDefaultList(defaultName: String): Long {
-        if (dao.getListCount() == 0) return dao.insertList(TaskListEntity(name = defaultName, isDefault = true, sortOrder = 0))
+        if (dao.getListCount() == 0) return dao.insertList(TaskListEntity(name = defaultName, isDefault = true, sortOrder = 0, createdAt = nextUniqueTimestamp()))
         return -1L
     }
 
-    suspend fun createList(name: String, sortOrder: Int): Long = dao.insertList(TaskListEntity(name = name.trim(), isDefault = false, sortOrder = sortOrder))
-    suspend fun renameList(list: TaskListEntity, newName: String) = dao.updateList(list.copy(name = newName.trim()))
-    suspend fun toggleListLock(list: TaskListEntity) = dao.updateList(list.copy(isLocked = !list.isLocked))
-    suspend fun deleteList(list: TaskListEntity) { if (!list.isDefault) dao.deleteList(list) }
+    suspend fun createList(name: String, sortOrder: Int): Long {
+        val id = dao.insertList(TaskListEntity(name = name.trim(), isDefault = false, sortOrder = sortOrder, createdAt = nextUniqueTimestamp()))
+        syncToCloud()
+        return id
+    }
+    suspend fun renameList(list: TaskListEntity, newName: String) {
+        dao.updateList(list.copy(name = newName.trim()))
+        syncToCloud()
+    }
+    suspend fun toggleListLock(list: TaskListEntity) {
+        dao.updateList(list.copy(isLocked = !list.isLocked))
+        syncToCloud()
+    }
+    suspend fun deleteList(list: TaskListEntity) {
+        if (!list.isDefault) {
+            dao.deleteList(list)
+            syncToCloud()
+        }
+    }
 
     suspend fun addTask(
         listId: Long, title: String, notes: String = "", dueDateMillis: Long? = null,
@@ -53,16 +221,18 @@ class TasksRepository(private val context: Context) {
         reminderMode: Int = 0, repeatRule: Int = 0, repeatDaysMask: Int = 0,
         alarmSoundUri: String = "", parentTaskId: Long? = null
     ): Long {
+        val ts = nextUniqueTimestamp()
         val entity = TaskEntity(
             listId = listId, parentTaskId = parentTaskId, title = title.trim(), notes = notes.trim(),
             dueDateMillis = dueDateMillis, hasTime = hasTime, isStarred = isStarred, priority = priority,
             reminderMode = reminderMode, repeatRule = repeatRule, repeatDaysMask = repeatDaysMask,
-            visibleFromMillis = 0L, alarmSoundUri = alarmSoundUri, sortOrder = (System.currentTimeMillis() / 1000L).toInt()
+            visibleFromMillis = 0L, alarmSoundUri = alarmSoundUri, sortOrder = (ts / 1000L).toInt(),
+            createdAt = ts
         )
         val id = dao.insertTask(entity)
         scheduler.schedule(entity.copy(id = id))
         TasksWidgetProvider.refreshWidgets(context)
-        runCatching { authHelper.syncTasksToCloud(dao.getAllTasksOnce()) }
+        syncToCloud()
         return id
     }
 
@@ -70,7 +240,7 @@ class TasksRepository(private val context: Context) {
         dao.updateTask(task)
         scheduler.schedule(task)
         TasksWidgetProvider.refreshWidgets(context)
-        runCatching { authHelper.syncTasksToCloud(dao.getAllTasksOnce()) }
+        syncToCloud()
     }
 
     suspend fun swapTaskOrder(a: TaskEntity, b: TaskEntity) {
@@ -78,6 +248,7 @@ class TasksRepository(private val context: Context) {
         val orderB = if (a.sortOrder == b.sortOrder) a.sortOrder + 1 else b.sortOrder
         dao.updateTasks(listOf(a.copy(sortOrder = orderB), b.copy(sortOrder = orderA)))
         TasksWidgetProvider.refreshWidgets(context)
+        syncToCloud()
     }
 
     suspend fun markTaskCompletedById(taskId: Long) {
@@ -91,6 +262,7 @@ class TasksRepository(private val context: Context) {
         val updated = task.copy(dueDateMillis = snoozeTime, hasTime = true, reminderMode = if (task.reminderMode == 0) 1 else task.reminderMode)
         dao.updateTask(updated)
         scheduler.schedule(updated)
+        syncToCloud()
     }
 
     suspend fun postponeTodayTasksToTomorrow(): Int {
@@ -104,11 +276,12 @@ class TasksRepository(private val context: Context) {
             scheduler.schedule(updated)
         }
         TasksWidgetProvider.refreshWidgets(context)
+        syncToCloud()
         return active.size
     }
 
-    suspend fun completeAllInList(listId: Long) { dao.completeAllInList(listId, System.currentTimeMillis()); TasksWidgetProvider.refreshWidgets(context) }
-    suspend fun deleteAllInList(listId: Long) { dao.softDeleteAllInList(listId, System.currentTimeMillis()); TasksWidgetProvider.refreshWidgets(context) }
+    suspend fun completeAllInList(listId: Long) { dao.completeAllInList(listId, System.currentTimeMillis()); TasksWidgetProvider.refreshWidgets(context); syncToCloud() }
+    suspend fun deleteAllInList(listId: Long) { dao.softDeleteAllInList(listId, System.currentTimeMillis()); TasksWidgetProvider.refreshWidgets(context); syncToCloud() }
 
     suspend fun toggleTaskCompleted(task: TaskEntity): TaskEntity {
         val nowCompleted = !task.isCompleted
@@ -119,7 +292,7 @@ class TasksRepository(private val context: Context) {
             scheduler.cancel(updated.id)
             if (updated.repeatRule > 0 && updated.parentTaskId == null) {
                 val nextDue = computeNextOccurrence(updated.dueDateMillis ?: System.currentTimeMillis(), updated.repeatRule, updated.repeatDaysMask)
-                val nextTask = updated.copy(id = 0, isCompleted = false, completedAt = null, dueDateMillis = nextDue, visibleFromMillis = startOfDayMillis(nextDue), createdAt = System.currentTimeMillis())
+                val nextTask = updated.copy(id = 0, isCompleted = false, completedAt = null, dueDateMillis = nextDue, visibleFromMillis = startOfDayMillis(nextDue), createdAt = nextUniqueTimestamp())
                 val newId = dao.insertTask(nextTask)
                 scheduler.schedule(nextTask.copy(id = newId))
             }
@@ -127,7 +300,7 @@ class TasksRepository(private val context: Context) {
             scheduler.schedule(updated)
         }
         TasksWidgetProvider.refreshWidgets(context)
-        runCatching { authHelper.syncTasksToCloud(dao.getAllTasksOnce()) }
+        syncToCloud()
         return updated
     }
 
@@ -160,8 +333,8 @@ class TasksRepository(private val context: Context) {
         return cal.timeInMillis
     }
 
-    suspend fun toggleTaskStarred(task: TaskEntity) { dao.updateTask(task.copy(isStarred = !task.isStarred)) }
-    suspend fun softDeleteTask(task: TaskEntity) { scheduler.cancel(task.id); dao.softDeleteTaskAndSubtasks(task.id, System.currentTimeMillis()); TasksWidgetProvider.refreshWidgets(context); runCatching { authHelper.syncTasksToCloud(dao.getAllTasksOnce()) } }
+    suspend fun toggleTaskStarred(task: TaskEntity) { dao.updateTask(task.copy(isStarred = !task.isStarred)); syncToCloud() }
+    suspend fun softDeleteTask(task: TaskEntity) { scheduler.cancel(task.id); dao.softDeleteTaskAndSubtasks(task.id, System.currentTimeMillis()); TasksWidgetProvider.refreshWidgets(context); syncToCloud() }
     suspend fun deleteCompletedInList(listId: Long) { dao.deleteCompletedInList(listId); TasksWidgetProvider.refreshWidgets(context) }
 
     suspend fun exportBackupJson(): String {
@@ -188,7 +361,7 @@ class TasksRepository(private val context: Context) {
         val idMap = mutableMapOf<Long, Long>()
         for (i in 0 until listsArr.length()) {
             val obj = listsArr.getJSONObject(i)
-            idMap[obj.getLong("id")] = dao.insertList(TaskListEntity(name = obj.getString("name"), isDefault = false, isLocked = obj.optBoolean("isLocked", false), sortOrder = obj.optInt("sortOrder", i)))
+            idMap[obj.getLong("id")] = dao.insertList(TaskListEntity(name = obj.getString("name"), isDefault = false, isLocked = obj.optBoolean("isLocked", false), sortOrder = obj.optInt("sortOrder", i), createdAt = nextUniqueTimestamp()))
         }
         val defaultListId = dao.getAllListsOnce().firstOrNull()?.id ?: 1L
         val tasksArr = root.getJSONArray("tasks")
@@ -202,13 +375,15 @@ class TasksRepository(private val context: Context) {
                 hasTime = obj.optBoolean("hasTime", false), isCompleted = obj.optBoolean("isCompleted", false),
                 isStarred = obj.optBoolean("isStarred", false), priority = obj.optInt("priority", 0),
                 reminderMode = obj.optInt("reminderMode", 0), repeatRule = obj.optInt("repeatRule", 0),
-                repeatDaysMask = obj.optInt("repeatDaysMask", 0), sortOrder = obj.optInt("sortOrder", i)
+                repeatDaysMask = obj.optInt("repeatDaysMask", 0), sortOrder = obj.optInt("sortOrder", i),
+                createdAt = nextUniqueTimestamp()
             )
             val id = dao.insertTask(entity)
             scheduler.schedule(entity.copy(id = id))
             count++
         }
         TasksWidgetProvider.refreshWidgets(context)
+        syncToCloud()
         return count
     }
 
