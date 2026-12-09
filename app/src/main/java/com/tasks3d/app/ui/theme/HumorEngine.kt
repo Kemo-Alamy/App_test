@@ -125,21 +125,18 @@ object HumorEngine {
     }
 
     fun notificationJoke(title: String, name: String, lang: AppLanguage): String {
-        val n = name.trim()
-        val call = if (n.isNotEmpty()) "يا $n" else "يا بطل"
-        val callEn = if (n.isNotEmpty()) n else "boss"
         return if (lang == AppLanguage.ARABIC) {
             pickRandom(listOf(
-                "قوم $call! «$title» بتناديك قبل ما الضمير يرن 😂⏰",
-                "يلا $call، ميعاد «$title» جه ومفيش تأجيل المرة دي 😉",
-                "تنبيه خفيف $call: «$title» مستنياك تخلصها وتاخد الكأس 🏆",
-                "إوعى تطنش $call! وقت «$title» بدأ حالاً 🔥"
+                "حان وقت «$title»! يلا نبدأ دلوقتي ⏰",
+                "ميعاد «$title» جه ومفيش تأجيل المرة دي 😉",
+                "تذكير مهمة «$title» — جاهز تخلصها؟ ✨",
+                "وقت «$title» بدأ حالاً 🔥"
             ))
         } else {
             pickRandom(listOf(
-                "Rise and shine, $callEn! «$title» is calling your name 😂⏰",
-                "Time's up $callEn! Knock out «$title» right now 😉",
-                "Heads up $callEn: «$title» is waiting for you to crush it 🏆"
+                "Time for «$title»! Let's get it done ⏰",
+                "«$title» is due right now 😉",
+                "Reminder: «$title» is ready to be checked off ✨"
             ))
         }
     }
