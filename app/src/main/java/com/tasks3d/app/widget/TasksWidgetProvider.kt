@@ -9,6 +9,7 @@ import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import com.tasks3d.app.MainActivity
+import com.tasks3d.app.QuickAddTaskActivity
 import com.tasks3d.app.R
 import com.tasks3d.app.data.TasksDatabase
 import com.tasks3d.app.data.TasksRepository
@@ -83,7 +84,10 @@ class TasksWidgetProvider : AppWidgetProvider() {
                 )
                 val openAddIntent = PendingIntent.getActivity(
                     context, 11,
-                    Intent(context, MainActivity::class.java).apply { putExtra("open_add_task", true); flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP },
+                    Intent(context, QuickAddTaskActivity::class.java).apply {
+                        putExtra("widget_list_id", activeList?.id ?: -1L)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    },
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 val nextListIntent = PendingIntent.getBroadcast(
@@ -116,7 +120,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
                             views.setViewVisibility(rowIds[i], View.VISIBLE)
                             views.setTextViewText(titleIds[i], t.title)
                             val isOverdue = t.dueDateMillis != null && t.dueDateMillis + 3L * 60 * 60 * 1000 < now
-                            views.setTextColor(checkIds[i], if (isOverdue) 0xFFEF4444.toInt() else 0xFF9AA7B2.toInt())
+                            views.setImageViewResource(checkIds[i], if (isOverdue) R.drawable.widget_circle_overdue else R.drawable.widget_circle_normal)
                             if (t.dueDateMillis != null) {
                                 val fmt = SimpleDateFormat(if (t.hasTime) "EEE • h:mm a" else "EEE, d MMM", Locale.getDefault())
                                 views.setTextViewText(dueIds[i], "🕒 ${fmt.format(Date(t.dueDateMillis))}")
