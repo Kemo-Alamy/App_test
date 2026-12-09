@@ -439,15 +439,24 @@ private fun FocusTimerDialog(onDismiss: () -> Unit) {
     val strings = LocalStrings.current
     val context = LocalContext.current
     val serviceState by FocusTimerService.state.collectAsState()
-    var selectedMinutes by remember { mutableIntStateOf(25) }
+    var hours by remember { mutableIntStateOf(0) }
+    var minutes by remember { mutableIntStateOf(25) }
+    var seconds by remember { mutableIntStateOf(0) }
+    var hourText by remember { mutableStateOf("00") }
     var minuteText by remember { mutableStateOf("25") }
-    val displaySeconds = if (serviceState.isActive) serviceState.secondsLeft else selectedMinutes * 60
+    var secondText by remember { mutableStateOf("00") }
+    val configuredSeconds = (hours * 3600 + minutes * 60 + seconds).coerceAtLeast(1)
+    val displaySeconds = if (serviceState.isActive) serviceState.secondsLeft else (hours * 3600 + minutes * 60 + seconds)
     val isLocked = serviceState.isActive
+    val isAr = strings.cancel == "إلغاء"
 
-    fun setMinutes(m: Int) {
-        val clamped = m.coerceIn(1, 180)
-        selectedMinutes = clamped
-        minuteText = clamped.toString()
+    fun applyHms(h: Int, m: Int, s: Int) {
+        hours = h.coerceIn(0, 23)
+        minutes = m.coerceIn(0, 59)
+        seconds = s.coerceIn(0, 59)
+        hourText = String.format(java.util.Locale.US, "%02d", hours)
+        minuteText = String.format(java.util.Locale.US, "%02d", minutes)
+        secondText = String.format(java.util.Locale.US, "%02d", seconds)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -455,8 +464,8 @@ private fun FocusTimerDialog(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    String.format("%02d:%02d", displaySeconds / 60, displaySeconds % 60),
-                    fontSize = 42.sp,
+                    String.format(java.util.Locale.US, "%02d:%02d:%02d", displaySeconds / 3600, (displaySeconds % 3600) / 60, displaySeconds % 60),
+                    fontSize = 36.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -465,33 +474,61 @@ private fun FocusTimerDialog(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilledTonalIconButton(enabled = !isLocked && selectedMinutes > 1, onClick = { setMinutes(selectedMinutes - 1) }) {
-                        Text("-1", fontWeight = FontWeight.Bold)
-                    }
+                    OutlinedTextField(
+                        value = hourText,
+                        enabled = !isLocked,
+                        label = { Text(if (isAr) "س" else "H") },
+                        onValueChange = { v ->
+                            val d = v.filter { it.isDigit() }.take(2)
+                            hourText = d
+                            hours = (d.toIntOrNull() ?: 0).coerceIn(0, 23)
+                        },
+                        singleLine = true,
+                        modifier = Modifier.width(68.dp),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    )
                     OutlinedTextField(
                         value = minuteText,
                         enabled = !isLocked,
+                        label = { Text(if (isAr) "د" else "M") },
                         onValueChange = { v ->
-                            val digits = v.filter { it.isDigit() }.take(3)
-                            minuteText = digits
-                            digits.toIntOrNull()?.let { if (it in 1..180) selectedMinutes = it }
+                            val d = v.filter { it.isDigit() }.take(2)
+                            minuteText = d
+                            minutes = (d.toIntOrNull() ?: 0).coerceIn(0, 59)
                         },
                         singleLine = true,
-                        modifier = Modifier.width(86.dp),
+                        modifier = Modifier.width(68.dp),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
                     )
-                    FilledTonalIconButton(enabled = !isLocked && selectedMinutes < 180, onClick = { setMinutes(selectedMinutes + 1) }) {
-                        Text("+1", fontWeight = FontWeight.Bold)
-                    }
+                    OutlinedTextField(
+                        value = secondText,
+                        enabled = !isLocked,
+                        label = { Text(if (isAr) "ث" else "S") },
+                        onValueChange = { v ->
+                            val d = v.filter { it.isDigit() }.take(2)
+                            secondText = d
+                            seconds = (d.toIntOrNull() ?: 0).coerceIn(0, 59)
+                        },
+                        singleLine = true,
+                        modifier = Modifier.width(68.dp),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(5, 10, 15, 25, 45, 60).forEach { mins ->
+                    listOf(
+                        Triple(0, 5, 0) to "5m",
+                        Triple(0, 15, 0) to "15m",
+                        Triple(0, 25, 0) to "25m",
+                        Triple(0, 45, 0) to "45m",
+                        Triple(1, 0, 0) to "1h",
+                        Triple(2, 0, 0) to "2h"
+                    ).forEach { (hms, label) ->
                         FilterChip(
-                            selected = selectedMinutes == mins,
+                            selected = hours == hms.first && minutes == hms.second && seconds == hms.third,
                             enabled = !isLocked,
-                            onClick = { setMinutes(mins) },
-                            label = { Text("${mins}m") }
+                            onClick = { applyHms(hms.first, hms.second, hms.third) },
+                            label = { Text(label) }
                         )
                     }
                 }
@@ -499,7 +536,7 @@ private fun FocusTimerDialog(onDismiss: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = {
                         when {
-                            !serviceState.isActive -> FocusTimerService.start(context, selectedMinutes * 60)
+                            !serviceState.isActive -> FocusTimerService.start(context, configuredSeconds)
                             serviceState.isRunning -> FocusTimerService.pause(context)
                             else -> FocusTimerService.resume(context)
                         }

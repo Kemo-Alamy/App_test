@@ -82,6 +82,11 @@ fun TaskDetailSheet(
             }
         }
         if (mode > 0 && dueMillis == null) { dueMillis = defaultNextHourMillis(); hasTime = true }
+        if (mode == 1 && (alarmSoundUri.isEmpty() || alarmSoundUri == "default_alarm")) {
+            alarmSoundUri = "notification"
+        } else if (mode == 2 && (alarmSoundUri.isEmpty() || alarmSoundUri == "notification")) {
+            alarmSoundUri = "default_alarm"
+        }
         reminderMode = mode
     }
 
@@ -125,7 +130,7 @@ fun TaskDetailSheet(
                 FilterChip(selected = reminderMode == 2, onClick = { ensureNotificationPermissionAndSet(2) }, leadingIcon = { Icon(Icons.Rounded.Alarm, null, Modifier.size(16.dp)) }, label = { Text(strings.reminderAlarm) })
             }
 
-            if (reminderMode == 2) {
+            if (reminderMode == 1 || reminderMode == 2) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.MusicNote, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)

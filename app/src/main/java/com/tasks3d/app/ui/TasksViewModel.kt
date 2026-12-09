@@ -134,6 +134,9 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             repository.purgeOldTrash()
             val createdId = repository.ensureDefaultList(getApplication<Application>().getString(R.string.default_list_name))
             if (createdId > 0L) _selectedListId.value = createdId
+            if (_authUser.value.isSignedIn) {
+                startCloudSync()
+            }
             val overdue = repository.getOverdueTasks()
             if (overdue.isNotEmpty()) {
                 val names = overdue.take(2).joinToString("، ") { it.title }
@@ -398,10 +401,34 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun exportBackupJson(): String = repository.exportBackupJson()
     fun importBackupJson(json: String, onDone: (Int) -> Unit) { viewModelScope.launch { onDone(runCatching { repository.importBackupJson(json) }.getOrDefault(0)) } }
 
+    private fun startCloudSync() {
+        viewModelScope.launch {
+            repository.pullAndMergeFromCloud()
+            repository.syncToCloud()
+            repository.authHelper.startRealtimeSync(
+                onListsChanged = { lists ->
+                    viewModelScope.launch { repository.mergeCloudLists(lists) }
+                },
+                onTasksChanged = { tasks ->
+                    viewModelScope.launch { repository.mergeCloudTasks(tasks) }
+                }
+            )
+        }
+    }
+
+    override fun onCleared() {
+        repository.authHelper.stopRealtimeSync()
+        super.onCleared()
+    }
+
     fun signInWithEmail(email: String, pass: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {
             val res = repository.authHelper.signInWithEmail(email, pass)
-            res.onSuccess { _authUser.value = it; onResult(null) }.onFailure { onResult(it.localizedMessage) }
+            res.onSuccess {
+                _authUser.value = it
+                startCloudSync()
+                onResult(null)
+            }.onFailure { onResult(it.localizedMessage) }
         }
     }
 
@@ -409,7 +436,11 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _userName.value = name.trim(); repository.saveUserName(name)
             val res = repository.authHelper.signUpWithEmail(name, email, pass)
-            res.onSuccess { _authUser.value = it; onResult(null) }.onFailure { onResult(it.localizedMessage) }
+            res.onSuccess {
+                _authUser.value = it
+                startCloudSync()
+                onResult(null)
+            }.onFailure { onResult(it.localizedMessage) }
         }
     }
 
@@ -429,6 +460,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
                     _userName.value = it.name
                     repository.saveUserName(it.name)
                 }
+                startCloudSync()
                 onResult(null)
             }.onFailure { onResult(it.localizedMessage) }
         }

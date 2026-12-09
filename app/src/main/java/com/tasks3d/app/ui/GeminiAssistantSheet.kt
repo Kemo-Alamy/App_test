@@ -9,6 +9,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import java.util.Locale
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,14 +64,16 @@ fun GeminiAssistantSheet(
     var speakReplies by remember { mutableStateOf(true) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     LaunchedEffect(context) {
-        tts = TextToSpeech(context) { status ->
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = if (language == AppLanguage.ARABIC) Locale("ar", "EG") else Locale.US
+                engine?.let { configureBestTtsVoice(it, language) }
             }
         }
+        tts = engine
     }
     LaunchedEffect(language) {
-        tts?.language = if (language == AppLanguage.ARABIC) Locale("ar", "EG") else Locale.US
+        tts?.let { configureBestTtsVoice(it, language) }
     }
 
     LaunchedEffect(Unit) { viewModel.initJimmyGreeting() }
@@ -79,7 +82,7 @@ fun GeminiAssistantSheet(
             listState.animateScrollToItem(messages.lastIndex)
             val last = messages.last()
             if (speakReplies && !last.isUser && messages.size > 1 && !last.text.startsWith("⚠️")) {
-                val spoken = last.text.substringBefore("\n").trim()
+                val spoken = cleanForSpeech(last.text.substringBefore("\n"))
                 if (spoken.isNotBlank()) tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "jimmy_reply")
             }
         }
@@ -342,4 +345,34 @@ fun GeminiAssistantSheet(
             Spacer(Modifier.height(12.dp))
         }
     }
+}
+
+private fun configureBestTtsVoice(tts: TextToSpeech, language: AppLanguage) {
+    val targetLocale = if (language == AppLanguage.ARABIC) Locale("ar", "EG") else Locale.US
+    tts.language = targetLocale
+    tts.setSpeechRate(1.03f)
+    tts.setPitch(0.98f)
+    runCatching {
+        val targetLang = targetLocale.language
+        val candidates = tts.voices?.filter { v ->
+            v.locale.language == targetLang &&
+                !(v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) ?: false)
+        }.orEmpty()
+        val best: Voice? = candidates.maxWithOrNull(
+            compareBy<Voice>(
+                { if (language == AppLanguage.ARABIC && it.locale.country.equals("EG", true)) 2 else if (it.locale.country.equals(targetLocale.country, true)) 2 else 0 },
+                { it.quality },
+                { if (it.name.contains("network", true) || it.name.contains("neural", true) || it.name.contains("natural", true)) 1 else 0 }
+            )
+        )
+        if (best != null) tts.voice = best
+    }
+}
+
+private fun cleanForSpeech(raw: String): String {
+    return raw
+        .replace(Regex("[\\p{So}\\p{Cn}]+"), " ")
+        .replace(Regex("[«»*]"), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
 }
