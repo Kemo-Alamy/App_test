@@ -4,15 +4,16 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
+    android:layoutDirection="locale"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingBottom="10dp">
+        android:paddingBottom="8dp">
         <TextView
             android:id="@+id/widget_list_name"
             android:layout_width="0dp"
@@ -22,17 +23,19 @@
             android:textAlignment="viewStart"
             android:text="Tasks ▾"
             android:textColor="#F1F5F9"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end" />
         <TextView
             android:id="@+id/widget_add_btn"
-            android:layout_width="48dp"
-            android:layout_height="34dp"
+            android:layout_width="44dp"
+            android:layout_height="32dp"
             android:background="@drawable/widget_add_pill"
             android:gravity="center"
             android:text="+"
             android:textColor="#0F172A"
-            android:textSize="22sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -40,30 +43,30 @@
         android:id="@+id/widget_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="16dp"
+        android:paddingTop="12dp"
         android:gravity="start"
+        android:textAlignment="viewStart"
         android:text="@string/widget_desc"
         android:textColor="#94A3B8"
-        android:textSize="14sp"
+        android:textSize="13sp"
         android:visibility="gone" />
-    
+
         <LinearLayout
             android:id="@+id/widget_row_0"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="start|center_vertical"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
             android:visibility="gone">
-            <TextView
+            <ImageView
                 android:id="@+id/widget_check_0"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:gravity="center"
-                android:text="○"
-                android:textColor="#9AA7B2"
-                android:textSize="24sp" />
+                android:scaleType="center"
+                android:src="@drawable/widget_circle_normal"
+                android:contentDescription="@string/app_name" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -78,9 +81,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#F8FAFC"
-                    android:textSize="16sp"
+                    android:textSize="14sp"
                     android:textStyle="bold"
-                    android:maxLines="1"
+                    android:singleLine="true"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_0"
@@ -90,7 +93,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
@@ -100,17 +105,16 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="start|center_vertical"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
             android:visibility="gone">
-            <TextView
+            <ImageView
                 android:id="@+id/widget_check_1"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:gravity="center"
-                android:text="○"
-                android:textColor="#9AA7B2"
-                android:textSize="24sp" />
+                android:scaleType="center"
+                android:src="@drawable/widget_circle_normal"
+                android:contentDescription="@string/app_name" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -125,9 +129,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#F8FAFC"
-                    android:textSize="16sp"
+                    android:textSize="14sp"
                     android:textStyle="bold"
-                    android:maxLines="1"
+                    android:singleLine="true"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_1"
@@ -137,7 +141,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
@@ -147,17 +153,16 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="start|center_vertical"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
             android:visibility="gone">
-            <TextView
+            <ImageView
                 android:id="@+id/widget_check_2"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:gravity="center"
-                android:text="○"
-                android:textColor="#9AA7B2"
-                android:textSize="24sp" />
+                android:scaleType="center"
+                android:src="@drawable/widget_circle_normal"
+                android:contentDescription="@string/app_name" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -172,9 +177,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#F8FAFC"
-                    android:textSize="16sp"
+                    android:textSize="14sp"
                     android:textStyle="bold"
-                    android:maxLines="1"
+                    android:singleLine="true"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_2"
@@ -184,7 +189,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
@@ -194,17 +201,16 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="start|center_vertical"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
             android:visibility="gone">
-            <TextView
+            <ImageView
                 android:id="@+id/widget_check_3"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:gravity="center"
-                android:text="○"
-                android:textColor="#9AA7B2"
-                android:textSize="24sp" />
+                android:scaleType="center"
+                android:src="@drawable/widget_circle_normal"
+                android:contentDescription="@string/app_name" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -219,9 +225,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#F8FAFC"
-                    android:textSize="16sp"
+                    android:textSize="14sp"
                     android:textStyle="bold"
-                    android:maxLines="1"
+                    android:singleLine="true"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_3"
@@ -231,7 +237,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
@@ -241,17 +249,16 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="start|center_vertical"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
             android:visibility="gone">
-            <TextView
+            <ImageView
                 android:id="@+id/widget_check_4"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:gravity="center"
-                android:text="○"
-                android:textColor="#9AA7B2"
-                android:textSize="24sp" />
+                android:scaleType="center"
+                android:src="@drawable/widget_circle_normal"
+                android:contentDescription="@string/app_name" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -266,9 +273,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#F8FAFC"
-                    android:textSize="16sp"
+                    android:textSize="14sp"
                     android:textStyle="bold"
-                    android:maxLines="1"
+                    android:singleLine="true"
                     android:ellipsize="end" />
                 <TextView
                     android:id="@+id/widget_due_4"
@@ -278,7 +285,9 @@
                     android:gravity="start"
                     android:textAlignment="viewStart"
                     android:textColor="#7AB2E1"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
