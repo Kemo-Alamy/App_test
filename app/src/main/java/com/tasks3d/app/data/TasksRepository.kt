@@ -401,6 +401,8 @@ class TasksRepository(private val context: Context) {
     fun getStreakDays(): Int = prefs.getInt("streak_days", 0)
     fun getTotalCompletedAllTime(): Int = prefs.getInt("total_completed_all_time", 0)
     fun getSavedDarkTheme(): Boolean = prefs.getBoolean("dark_theme", true)
+    fun getSavedCurvedShelfMode(): Boolean = prefs.getBoolean("curved_shelf_mode", true)
+    fun saveCurvedShelfMode(enabled: Boolean) = prefs.edit().putBoolean("curved_shelf_mode", enabled).apply()
     fun saveDarkTheme(isDark: Boolean) = prefs.edit().putBoolean("dark_theme", isDark).apply()
     fun getSavedLanguage(): AppLanguage = if ((prefs.getString("app_lang", "ar") ?: "ar") == "en") AppLanguage.ENGLISH else AppLanguage.ARABIC
     fun saveLanguage(lang: AppLanguage) = prefs.edit().putString("app_lang", lang.code).apply()
