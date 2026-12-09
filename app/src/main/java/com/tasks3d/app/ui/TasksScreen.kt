@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
-import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -75,7 +74,6 @@ fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
     var showSortMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
-    var isCurvedShelfMode by remember { mutableStateOf(true) }
     var isListReorderMode by remember { mutableStateOf(false) }
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
     var showCompletedSheet by remember { mutableStateOf(false) }
@@ -91,13 +89,6 @@ fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
     if (currentPage == "auth") {
         AuthScreen(viewModel = viewModel, darkTheme = state.isDarkTheme, onBack = { currentPage = "settings" })
         return
-    }
-
-    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) viewModel.addTask(title = spoken)
-        }
     }
 
     val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -132,7 +123,7 @@ fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
                         Text(strings.appName, style = MaterialTheme.typography.headlineSmall, color = iconTint)
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { isCurvedShelfMode = !isCurvedShelfMode; isListReorderMode = false }) { Icon(if (isCurvedShelfMode) Icons.Rounded.ViewList else Icons.Rounded.ViewCarousel, strings.toggleViewMode, tint = iconTint) }
+                            IconButton(onClick = { viewModel.toggleCurvedShelfMode(); isListReorderMode = false }) { Icon(if (state.isCurvedShelfMode) Icons.Rounded.ViewList else Icons.Rounded.ViewCarousel, strings.toggleViewMode, tint = iconTint) }
                             IconButton(onClick = { showFocusTimer = true }) { Icon(Icons.Rounded.Timer, strings.focusTimerTitle, tint = iconTint) }
                             IconButton(onClick = { showSearchBar = !showSearchBar; if (!showSearchBar) viewModel.updateSearchQuery("") }) { Icon(if (showSearchBar) Icons.Rounded.Close else Icons.Rounded.Search, null, tint = iconTint) }
                             IconButton(onClick = { viewModel.toggleTheme() }) { Icon(if (state.isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, null, tint = iconTint) }
@@ -202,7 +193,7 @@ fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
                             }
                         }
                     }
-                } else if (isCurvedShelfMode) {
+                } else if (state.isCurvedShelfMode) {
                     Column(Modifier.fillMaxSize()) {
                         if (state.totalParentTasks > 0) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { ProgressBanner(state.completedParentTasks, state.totalParentTasks, state.isDarkTheme) }
                         if (state.activeTasks.isNotEmpty()) {
@@ -283,32 +274,13 @@ fun TasksScreen(viewModel: TasksViewModel, openAddOnStart: Boolean = false) {
                         modifier = Modifier.align(Alignment.BottomStart).padding(18.dp).shadow(12.dp, CircleShape)
                     ) { Icon(Icons.Rounded.AutoAwesome, strings.jimmyTitle, modifier = Modifier.size(26.dp)) }
 
-                    Row(
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        SmallFloatingActionButton(
-                            onClick = {
-                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (state.language == AppLanguage.ARABIC) "ar-EG" else "en-US")
-                                }
-                                runCatching { voiceLauncher.launch(intent) }
-                            },
-                            shape = CircleShape,
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            contentColor = MaterialTheme.colorScheme.primary
-                        ) { Icon(Icons.Rounded.Mic, strings.voiceTaskHint) }
-
-                        FloatingActionButton(
-                            onClick = { showCreateSheet = true },
-                            shape = CircleShape,
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.shadow(12.dp, CircleShape)
-                        ) { Icon(Icons.Rounded.Add, strings.addTask, modifier = Modifier.size(28.dp)) }
-                    }
+                    FloatingActionButton(
+                        onClick = { showCreateSheet = true },
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp).shadow(12.dp, CircleShape)
+                    ) { Icon(Icons.Rounded.Add, strings.addTask, modifier = Modifier.size(28.dp)) }
                 }
             }
         }

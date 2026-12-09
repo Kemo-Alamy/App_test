@@ -34,7 +34,8 @@ data class TasksUiState(
     val sassyMode: Boolean = true,
     val userName: String = "",
     val geminiProxyUrl: String = "",
-    val authUser: AuthUserInfo = AuthUserInfo()
+    val authUser: AuthUserInfo = AuthUserInfo(),
+    val isCurvedShelfMode: Boolean = true
 )
 
 sealed interface SnackbarEvent {
@@ -58,6 +59,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     private val _userName = MutableStateFlow(repository.getUserName())
     private val _proxyUrl = MutableStateFlow(repository.getGeminiProxyUrl())
     private val _authUser = MutableStateFlow(repository.authHelper.currentUser())
+    private val _isCurvedShelfMode = MutableStateFlow(repository.getSavedCurvedShelfMode())
 
     private val _jimmyMessages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val jimmyMessages: StateFlow<List<ChatMessage>> = _jimmyMessages.asStateFlow()
@@ -76,7 +78,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     val uiState: StateFlow<TasksUiState> = combine(
-        listsFlow, _selectedListId, rawTasksFlow, trashFlow, _isCompletedExpanded, _sortOption, _isDarkTheme, _language, _searchQuery, _sassyMode, _userName, _proxyUrl, _authUser
+        listsFlow, _selectedListId, rawTasksFlow, trashFlow, _isCompletedExpanded, _sortOption, _isDarkTheme, _language, _searchQuery, _sassyMode, _userName, _proxyUrl, _authUser, _isCurvedShelfMode
     ) { values ->
         @Suppress("UNCHECKED_CAST") val lists = values[0] as List<TaskListEntity>
         val selectedId = values[1] as Long
@@ -91,6 +93,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         val uName = values[10] as String
         val pUrl = values[11] as String
         val auth = values[12] as AuthUserInfo
+        val curvedMode = values[13] as Boolean
         val now = System.currentTimeMillis()
 
         val effectiveListId = if (selectedId == 0L && lists.isNotEmpty()) lists.first().id else selectedId
@@ -125,7 +128,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             language = lang, searchQuery = values[8] as String, totalParentTasks = allParentsCount,
             completedParentTasks = completedParentsCount, streakDays = repository.getStreakDays(),
             totalCompletedAllTime = repository.getTotalCompletedAllTime(), sassyMode = sassy,
-            userName = uName.ifBlank { auth.name }, geminiProxyUrl = pUrl, authUser = auth
+            userName = uName.ifBlank { auth.name }, geminiProxyUrl = pUrl, authUser = auth, isCurvedShelfMode = curvedMode
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TasksUiState(isDarkTheme = _isDarkTheme.value, language = _language.value, sortOption = _sortOption.value))
 
@@ -325,6 +328,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSearchQuery(query: String) { _searchQuery.value = query }
     fun toggleCompletedSection() { _isCompletedExpanded.value = !_isCompletedExpanded.value }
     fun toggleTheme() { val next = !_isDarkTheme.value; _isDarkTheme.value = next; repository.saveDarkTheme(next) }
+    fun toggleCurvedShelfMode() { val next = !_isCurvedShelfMode.value; _isCurvedShelfMode.value = next; repository.saveCurvedShelfMode(next) }
     fun setLanguage(lang: AppLanguage) { _language.value = lang; repository.saveLanguage(lang) }
     fun setSortOption(option: SortOption) { _sortOption.value = option; repository.saveSortOption(option) }
     fun updateDisplayName(name: String) {
