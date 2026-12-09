@@ -31,6 +31,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".QuickAddTaskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@style/Theme.Tasks3D.Transparent"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CrashActivity" android:exported="false" android:process=":crash" />
         <activity android:name=".alarm.AlarmActivity" android:exported="false" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true" />
         <service android:name=".alarm.AlarmSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
