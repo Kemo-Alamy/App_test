@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Tasks</string>
-    <string name="default_list_name">مهامي</string>
-    <string name="channel_notif_name">تذكيرات المهام</string>
-    <string name="channel_alarm_name">منبهات المهام</string>
-    <string name="widget_desc">ملخص مهام اليوم السريع</string>
-</resources>
