@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tasks</string>
+    <string name="default_list_name">My Tasks</string>
+    <string name="channel_notif_name">Task Reminders</string>
+    <string name="channel_alarm_name">Task Alarms</string>
+    <string name="widget_desc">Today tasks quick overview</string>
+</resources>
